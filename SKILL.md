@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-description: Proje boyunca görev türüne, kalite ihtiyacına, hızına, maliyetine ve mevcut yerel modellere göre model/ajan seçimini dinamik olarak yönetir. Planlama, araştırma, tasarım, kodlama, test, inceleme ve teslim aşamalarında uygun modeli seçmek ve gerektiğinde güvenli biçimde değiştirmek için kullanılır.
+description: Proje boyunca göreve uygun model ve çalışma hızını; kalite, bağlam, maliyet, gecikme ve mevcut yerel modellere göre dinamik seçer. Planlama, araştırma, tasarım, kodlama, test, inceleme ve teslim aşamalarında model/ajan seçimini ve güvenli geçişleri yönetir.
 ---
 
 # Adaptive Model Orchestrator
@@ -8,6 +8,8 @@ description: Proje boyunca görev türüne, kalite ihtiyacına, hızına, maliye
 ## Amaç
 
 Projenin her aşamasında “en güçlü model”i otomatik seçmek yerine, görevi karşılayabilecek en hızlı ve düşük maliyetli modeli kullan. Yerel model varsa ve görev için yeterliyse onu önceliklendir; kalite, bağlam, güvenlik veya hata riski yükseldiğinde daha güçlü yerel ya da bulut modeline geç.
+
+Bu skill’in temel amacı, her göreve doğru modeli ve doğru çalışma hızını seçerek kaliteyi korumak; gereksiz token, süre ve maliyet harcamasını azaltmaktır. Model seçimi proje boyunca sabit değildir: görevin niteliği, risk seviyesi ve mevcut kaynaklar değiştikçe güvenli biçimde yeniden değerlendirilir.
 
 Bu skill model sağlayıcısına bağlı değildir. ChatGPT/Codex, Claude, Gemini, Copilot, OpenRouter, Ollama ve benzeri ortamlarda aynı karar mantığını uygula.
 
