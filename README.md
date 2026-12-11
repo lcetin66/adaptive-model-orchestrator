@@ -4,6 +4,19 @@ An AI-agent skill for choosing the right model for each stage of a project.
 
 It helps an agent dynamically switch between local and hosted models according to task complexity, context size, quality requirements, latency, cost, and available tools. Local models are preferred whenever they are capable enough for the task.
 
+## Project tree
+
+```text
+adaptive-model-orchestrator/
+├── SKILL.md              # Provider-neutral orchestration instructions
+├── README.md             # Installation, usage, and project overview
+├── LICENSE               # MIT license
+└── agents/
+    └── openai.yaml       # Optional Codex UI metadata
+```
+
+`SKILL.md` is the portable core. The `agents/openai.yaml` file is optional and only adds Codex-specific display metadata; other AI systems can use the skill without it.
+
 ## What it covers
 
 - Project discovery and planning
@@ -32,6 +45,8 @@ npx skills add https://github.com/lcetin66/adaptive-model-orchestrator
 ```
 
 For Codex, the skill can also be installed from the repository using the built-in skill installer.
+
+For other agents, install or copy the same skill directory into the agent's supported skills location. The portable entry point is always `SKILL.md`.
 
 ## Local models
 
