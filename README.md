@@ -17,11 +17,20 @@ adaptive-model-orchestrator/
 ├── SKILL.md              # Portable orchestration instructions
 ├── README.md             # Documentation and usage guide
 ├── LICENSE               # MIT license
+├── references/
+│   ├── SKILL.tr.md       # Turkish reference
+│   └── SKILL.de.md       # German reference
 └── agents/
     └── openai.yaml       # Optional Codex UI metadata
 ```
 
 `SKILL.md` is the portable core. The optional `agents/openai.yaml` file only adds Codex-specific display metadata; other AI systems can use the skill without it.
+
+### 🌍 Documentation Languages
+
+- [English — `SKILL.md`](SKILL.md)
+- [Türkçe — `SKILL.tr.md`](references/SKILL.tr.md)
+- [Deutsch — `SKILL.de.md`](references/SKILL.de.md)
 
 ## 🚀 What It Covers
 
@@ -51,6 +60,10 @@ npx skills add https://github.com/lcetin66/adaptive-model-orchestrator
 ```
 
 For Codex, the skill can also be installed with the built-in skill installer. For other agent systems, install or copy the same directory into their supported skills location. The portable entry point is always `SKILL.md`.
+
+### Loading into the active AI system
+
+The skill is loaded as instructions; it is not trained into the model. Put `SKILL.md` in the target agent's skills, rules, instructions, or agent-configuration folder. If the system does not support skill folders, paste its contents into the project instructions or custom agent system prompt. When switching models, load the same file and pass the current task using the handoff format below.
 
 ## 🏠 Local Models
 

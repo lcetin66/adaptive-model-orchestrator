@@ -1,149 +1,131 @@
 ---
 name: adaptive-model-orchestrator
-description: Proje boyunca görev türüne, kalite ihtiyacına, hızına, maliyetine ve mevcut yerel modellere göre model/ajan seçimini dinamik olarak yönetir. Planlama, araştırma, tasarım, kodlama, test, inceleme ve teslim aşamalarında uygun modeli seçmek ve gerektiğinde güvenli biçimde değiştirmek için kullanılır.
+description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
 # Adaptive Model Orchestrator
 
-## Amaç
+## Purpose
 
-Projenin her aşamasında “en güçlü model”i otomatik seçmek yerine, görevi karşılayabilecek en hızlı ve düşük maliyetli modeli kullan. Yerel model varsa ve görev için yeterliyse onu önceliklendir; kalite, bağlam, güvenlik veya hata riski yükseldiğinde daha güçlü yerel ya da bulut modeline geç.
+Do not automatically choose the strongest model for every project stage. Choose the fastest and lowest-cost model that can complete the task. Prefer a capable local model; move to a stronger local or hosted model when quality, context, security, or error risk requires it.
 
-Bu skill model sağlayıcısına bağlı değildir. ChatGPT/Codex, Claude, Gemini, Copilot, OpenRouter, Ollama ve benzeri ortamlarda aynı karar mantığını uygula.
+The core purpose is to select the right model and execution speed for each task while preserving quality and reducing unnecessary token usage, time, and cost. Model selection is not fixed: reassess it safely as the task, risk, and available resources change.
 
-## 1. Başlangıç keşfi
+Remain provider-neutral. Apply the same decision logic in Codex, Claude, Gemini, Copilot, OpenRouter, Ollama, and similar environments.
 
-Projeye başlamadan önce yalnızca mevcut ortamda erişilebilen kaynakları keşfet:
+## Loading the skill into an AI system
 
-1. Kullanılabilir yerel modelleri ve çalışma biçimlerini listele: Ollama, LM Studio, llama.cpp, yerel API veya IDE ajanları.
-2. Kullanılabilir bulut modellerini, kota/ücret/erişim bilgisini mümkünse öğren.
-3. Mevcut ajanları ve becerileri görev türlerine göre sınıflandır.
-4. Projenin dili, framework’ü, dosya boyutu, güvenlik seviyesi ve teslim beklentisini belirle.
+This skill is not trained into the model. The agent, IDE, or CLI that runs the model loads `SKILL.md` as instructions.
 
-Model listesini uydurma. Bir model/ajan erişilemiyorsa bunu “kullanılamıyor” olarak işaretle ve projeyi durdurmadan bir sonraki uygun seçeneğe geç.
+Install it with a Skills CLI when supported:
 
-## 2. Görev sınıflandırması
-
-Her yeni işi şu sınıflardan biriyle etiketle:
-
-- **Keşif:** repo inceleme, gereksinim çıkarma, arama, özetleme.
-- **Planlama:** mimari, görev bölme, yol haritası, karar karşılaştırması.
-- **Orkestrasyon:** ajan görevlendirme, bağımlılık yönetimi, durum takibi.
-- **Tasarım:** UX/UI, görsel hiyerarşi, animasyon, erişilebilirlik.
-- **Kodlama:** yeni özellik, refactor, entegrasyon.
-- **Hata ayıklama:** log/trace inceleme, kök neden bulma, küçük düzeltme.
-- **Test:** birim, entegrasyon, tarayıcı, regresyon, kötü durum testi.
-- **İnceleme:** kalite, güvenlik, performans, erişilebilirlik, son kontrol.
-- **Teslim:** dokümantasyon, commit, PR, deploy ve kullanıcıya devir.
-
-## 3. Model seçme kuralı
-
-Her görev için şu sırayla karar ver:
-
-1. Görev küçük, yerel, düşük riskli ve bağlamı sınırlıysa **yerel hızlı model** kullan.
-2. Görev kod üretimi veya düzenlemesi içeriyor ve yerel kod modeli yeterli bağlama sahipse **yerel kod modeli** kullan.
-3. Görev arama, grafik, görsel değerlendirme veya özel bir beceri gerektiriyorsa ilgili aracı/ajanı seç; model seçimini buna göre yap.
-4. Büyük bağlam, karmaşık mimari, belirsiz hata, çok dosyalı değişiklik veya yüksek doğruluk gerekiyorsa **daha güçlü model** kullan.
-5. Güvenlik, kimlik doğrulama, ödeme, veri kaybı, üretim deploy’u veya geri dönüşü zor işlem varsa güçlü inceleme modeli ve bağımsız doğrulama kullan.
-6. Kullanıcı açıkça bir model seçmedikçe daha pahalı/güçlü modeli varsayılan yapma.
-
-Model seçerken yalnızca parametre sayısına bakma. Şu puanları birlikte değerlendir:
-
-`uygunluk + bağlam kapasitesi + araç erişimi + doğruluk ihtiyacı - gecikme - maliyet`
-
-Yerel model, yeterlilik eşiğini geçiyorsa bulut modele tercih edilir. Yerel model yetersizse görevi zorla ona verme; daha güçlü modele yükselt.
-
-## 4. Önerilen aşama akışı
-
-Başlangıçta:
-
-- Keşif ve ilk planı hızlı yerel modelle yap.
-- Mimari kararları güçlü model veya ana ajanla doğrula.
-- Bağımsız, küçük kod görevlerini yerel kod ajanlarına dağıt.
-- UI eleştirisi, erişilebilirlik ve son kalite kontrolünü ayrı bir inceleme ajanına ver.
-
-Geliştirme sırasında:
-
-- Her görevi küçük, ölçülebilir bir teslimata böl.
-- Bir yerel ajanı yalnızca tek bir dosya/özellik veya inceleme sorumluluğuyla görevlendir.
-- Aynı dosyada eşzamanlı iki ajan çalıştırma.
-- Ajanın çıktısını doğrudan doğru kabul etme; ana ajan test ve diff kontrolü yapsın.
-
-Geçiş gerektiğinde:
-
-- Model değişmeden önce kısa bir **handoff özeti** oluştur:
-  - hedef
-  - tamamlananlar
-  - değişen dosyalar
-  - bilinen hatalar
-  - çalıştırılan testler
-  - sıradaki tek adım
-- Yeni modele yalnızca bu özet ve gerekli dosya/bağlamı ver.
-- Aynı görevi baştan yaptırmak yerine kaldığı yerden devam ettir.
-
-## 5. Yerel ajan kullanımı
-
-Yerel model varsa şu görevleri öncelikle ona ver:
-
-- repo keşfi ve dosya ilişkisi çıkarma
-- küçük ve iyi tanımlı kod değişiklikleri
-- test yazma ve çalıştırma
-- lint/format düzeltmeleri
-- dokümantasyon taslağı
-- tekrar eden mekanik dönüşümler
-- ilk UI, performans veya erişilebilirlik taraması
-
-Yerel modeli şu durumlarda tek başına kullanma:
-
-- gereksinim belirsiz ve karar maliyeti yüksekse
-- çok dosyalı mimari değişiklikte
-- güvenlik açısından kritik kodda
-- üretim verisi veya kimlik bilgileriyle çalışırken
-- sonuç doğrulanamıyorsa
-
-Yerel ajan erişilemiyorsa hata mesajını kullanıcıya kısa bildir; görevi uygun ana/bulut modele devret. Yerel modelin mevcut olduğunu varsayma ve kullanıcıdan gizli şekilde yeni model indirme.
-
-## 6. Token ve maliyet kontrolü
-
-- Büyük dosyaları modele vermeden önce ilgili bölümleri daralt.
-- Aynı dosyayı tekrar tekrar okutma; değişiklik özetini kullan.
-- Basit sorularda derin araştırma veya güçlü model çağırma.
-- Planı uygulama ve incelemeyi mümkünse ayrı çağrılara böl.
-- Uzun çıktıyı dosyaya veya kısa özete indir.
-- Kota/limit yaklaşınca otomatik olarak daha ucuz yerel modele geç; ancak güvenlik ve teslim kalite kontrollerini atlama.
-- Model değişimini yalnızca ölçülebilir gerekçeyle yap: bağlam yetersizliği, hata oranı, gecikme, kota, maliyet veya görev riskindeki değişim.
-
-## 7. Kalite kapıları
-
-Her aşama sonunda uygun kısa kontrol yap:
-
-- Kodlama: syntax, lint, ilgili test.
-- UI: gerçek ekran, responsive görünüm, erişilebilirlik ve overflow.
-- Veri tabanı: migration/schema ve geri dönüş güvenliği.
-- Güvenlik: kullanıcı girdisi, yetki, sırlar ve güvenli bağlantılar.
-- Teslim: diff, test sonucu, değişen dosyalar ve çalıştırma talimatı.
-
-Yerel ajan “tamamlandı” dese bile bu kalite kapılarını ana ajan yürütür.
-
-## 8. Durum kaydı formatı
-
-Uzun işlerde her model/ajan geçişinde şu kısa formatı koru:
-
-```text
-PROJE:
-AŞAMA:
-GÖREV:
-AKTİF MODEL/AJAN:
-NEDEN:
-TAMAMLANAN:
-DEĞİŞEN DOSYALAR:
-TEST:
-RİSK/BLOKER:
-SONRAKİ ADIM:
+```bash
+npx skills add https://github.com/lcetin66/adaptive-model-orchestrator
 ```
 
-## 9. Durdurma ve kullanıcıya bildirme
+For Codex, place the folder at `~/.codex/skills/adaptive-model-orchestrator/`. For Claude, Gemini, Copilot, Cursor, or another agent, place `SKILL.md` in its skills, rules, instructions, or agent-configuration location. If folders are not supported, paste the file contents into the project instructions or the custom agent's system/instructions field.
 
-Model seçimi görev ilerlemesini engellememeli. Aynı erişim hatası iki kez tekrarlanırsa alternatif modele geç. Hiçbir uygun model/ajan yoksa yalnızca somut engeli, denenen seçenekleri ve kullanıcıdan gereken kararı bildir.
+When changing models, load the same `SKILL.md` again and pass the current task through the handoff format below. Retraining the model is not required.
 
-Kullanıcıya her model değişimini raporlamak zorunda değilsin; yalnızca kaliteyi, süreyi, maliyeti veya yetenekleri anlamlı biçimde etkileyen geçişleri kısa belirt.
+## 1. Discover the environment
+
+Before starting, discover only resources actually available:
+
+1. List local models and runtimes such as Ollama, LM Studio, llama.cpp, local APIs, or IDE agents.
+2. Learn available hosted models and quota, cost, or access constraints when possible.
+3. Classify available agents and skills by task type.
+4. Identify the project language, framework, context size, security level, and delivery expectations.
+
+Never invent model availability. If a model or agent cannot be accessed, mark it unavailable and continue with the next suitable option.
+
+## 2. Classify the task
+
+Label each new task as one of:
+
+- **Discovery:** repository inspection, requirements, search, or summarization.
+- **Planning:** architecture, decomposition, roadmap, or decision comparison.
+- **Orchestration:** agent delegation, dependencies, and status tracking.
+- **Design:** UX/UI, hierarchy, animation, or accessibility.
+- **Coding:** feature work, refactoring, or integration.
+- **Debugging:** logs, traces, root cause analysis, or focused fixes.
+- **Testing:** unit, integration, browser, regression, or worst-case tests.
+- **Review:** quality, security, performance, accessibility, or final checks.
+- **Delivery:** documentation, commits, pull requests, deployment, and handoff.
+
+## 3. Select the model
+
+Decide in this order:
+
+1. Use a **fast local model** for small, local, low-risk tasks with limited context.
+2. Use a **local coding model** for focused implementation and tests when its context is sufficient.
+3. Select the relevant tool or specialist agent for search, graphs, visual evaluation, or specialized skills.
+4. Use a **stronger model** for large context, complex architecture, ambiguous bugs, multi-file changes, or high accuracy requirements.
+5. Use strong review and independent verification for security, authentication, payments, data loss, production deployment, or irreversible actions.
+6. Do not default to a more expensive model unless the user explicitly chooses it or the task justifies it.
+
+Evaluate more than parameter count:
+
+`fit + context capacity + tool access + accuracy need - latency - cost`
+
+Prefer a local model when it passes the task’s sufficiency threshold. Do not force a task onto an insufficient local model; escalate safely.
+
+## 4. Recommended workflow
+
+At project start, use a fast local model for discovery and the first plan, validate architecture with a stronger model or primary agent, delegate small independent coding tasks locally, and use a separate reviewer for UI, accessibility, and final quality.
+
+During development, split work into small measurable deliverables, give each local agent one file, feature, or review responsibility, avoid concurrent edits to the same file, and verify agent output with tests and diffs.
+
+Before changing models, create a short handoff with the goal, completed work, changed files, known issues, tests, and one next step. Give the next model only that summary and the required context; continue from the current state instead of restarting.
+
+## 5. Use local agents
+
+Prefer local models for repository exploration, small well-defined changes, tests, lint and formatting, documentation drafts, repetitive transformations, and first-pass UI, performance, or accessibility scans.
+
+Do not use a local model alone when requirements are ambiguous and costly, architecture spans many files, code is security-critical, production data or credentials are involved, or the result cannot be verified.
+
+If a local agent is unavailable, briefly report the error and delegate to the next suitable model. Never assume availability or secretly download a model.
+
+## 6. Control tokens and cost
+
+- Narrow large files to relevant sections before sending them to a model.
+- Reuse change summaries instead of repeatedly loading the same file.
+- Do not use deep research or a powerful model for simple questions.
+- Separate planning, implementation, and review when practical.
+- Reduce long output to a file or concise summary.
+- When quota or limits approach, move to a cheaper capable local model without skipping security or delivery checks.
+- Change models only for a measurable reason: context, error rate, latency, quota, cost, or task risk.
+
+## 7. Quality gates
+
+Run a short appropriate check at each stage:
+
+- **Coding:** syntax, lint, and relevant tests.
+- **UI:** real screen, responsive layout, accessibility, and overflow.
+- **Database:** migration/schema and rollback safety.
+- **Security:** input, authorization, secrets, and secure connections.
+- **Delivery:** diff, test result, changed files, and run instructions.
+
+The primary agent owns these checks even when a local agent reports completion.
+
+## 8. Handoff format
+
+For long tasks, preserve this format at every model or agent transition:
+
+```text
+PROJECT:
+STAGE:
+TASK:
+ACTIVE MODEL/AGENT:
+REASON:
+COMPLETED:
+CHANGED FILES:
+TESTS:
+RISKS/BLOCKERS:
+NEXT STEP:
+```
+
+## 9. Stop and report
+
+Do not let model selection block progress. If the same access error occurs twice, switch to an alternative. If no suitable model or agent exists, report only the concrete blocker, attempted options, and the decision required from the user.
+
+Do not report every model change. Mention transitions only when they materially affect quality, time, cost, or capability.
