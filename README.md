@@ -18,15 +18,47 @@ adaptive-model-orchestrator/
 ├── SKILL.tr.md           # Turkish full reference
 ├── SKILL.de.md           # German full reference
 ├── README.md             # Documentation and usage guide
-├── LICENSE               # MIT license
 ├── references/
+│   ├── model-routing.md
+│   ├── local-models.md
+│   ├── provider-adapters.md
+│   ├── handoff-protocol.md
+│   ├── task-complexity.md
+│   ├── security-and-risk.md
 │   ├── SKILL.tr.md       # Turkish documentation link
 │   └── SKILL.de.md       # German documentation link
-└── agents/
-    └── openai.yaml       # Optional Codex UI metadata
+├── agents/
+│   ├── orchestrator.md
+│   ├── model-router.md
+│   ├── reviewer.md
+│   └── openai.yaml       # Optional Codex UI metadata
+├── evals/
+│   ├── model-selection.md
+│   ├── handoff.md
+│   └── local-agent-routing.md
+├── docs/
+│   ├── getting-started.md
+│   ├── codex.md
+│   ├── claude.md
+│   ├── gemini.md
+│   └── copilot.md
+├── scripts/
+│   ├── validate_skill.py
+│   ├── check_environment.sh
+│   └── route_report.mjs
+└── LICENSE               # MIT license
 ```
 
-`SKILL.md` is the portable core. The optional `agents/openai.yaml` file only adds Codex-specific display metadata; other AI systems can use the skill without it.
+`SKILL.md` is the portable core. References are loaded only when needed. The Python, Shell, and JavaScript helpers are optional validation/reporting tools; other AI systems can use the Markdown core without them. The optional `agents/openai.yaml` file only adds Codex-specific display metadata.
+
+## 🧩 Package Components
+
+- **Core workflow:** `SKILL.md`
+- **Decision references:** model routing, complexity, providers, handoffs, and risk
+- **Agent roles:** orchestration, routing, and independent review
+- **Evaluation cases:** repeatable checks for routing and handoff quality
+- **Host documentation:** Codex, Claude, Gemini, and Copilot loading notes
+- **Tooling:** Python validation, Shell environment checks, and JavaScript route reports
 
 ### 🌍 Documentation Languages
 

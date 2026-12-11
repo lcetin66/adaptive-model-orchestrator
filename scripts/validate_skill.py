@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Small dependency-free validator for the package layout and skill links."""
+
+from pathlib import Path
+import sys
+
+REQUIRED = ["SKILL.md", "README.md", "LICENSE", "agents/openai.yaml"]
+
+def main() -> int:
+    root = Path(__file__).resolve().parents[1]
+    missing = [item for item in REQUIRED if not (root / item).is_file()]
+    skill = root / "SKILL.md"
+    text = skill.read_text(encoding="utf-8") if skill.exists() else ""
+    errors = []
+    if not text.startswith("---\n") or "name:" not in text or "description:" not in text:
+        errors.append("SKILL.md frontmatter is incomplete")
+    if missing:
+        errors.append("missing: " + ", ".join(missing))
+    for link in ["references/model-routing.md", "references/handoff-protocol.md", "agents/orchestrator.md"]:
+        if not (root / link).is_file():
+            errors.append("missing linked resource: " + link)
+    if errors:
+        print("FAIL")
+        print("\n".join(f"- {error}" for error in errors))
+        return 1
+    print("OK: adaptive-model-orchestrator package layout is valid")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

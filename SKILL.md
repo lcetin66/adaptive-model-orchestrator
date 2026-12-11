@@ -38,6 +38,8 @@ Before starting, discover only resources actually available:
 
 Never invent model availability. If a model or agent cannot be accessed, mark it unavailable and continue with the next suitable option.
 
+For detailed provider checks, read [references/local-models.md](references/local-models.md). For provider-specific installation or loading, read [references/provider-adapters.md](references/provider-adapters.md).
+
 ## 2. Classify the task
 
 Label each new task as one of:
@@ -69,6 +71,8 @@ Evaluate more than parameter count:
 
 Prefer a local model when it passes the task’s sufficiency threshold. Do not force a task onto an insufficient local model; escalate safely.
 
+Use the decision table in [references/model-routing.md](references/model-routing.md) when more than one capable model is available. Use [references/task-complexity.md](references/task-complexity.md) when the task’s risk or context size is unclear.
+
 ## 4. Recommended workflow
 
 At project start, use a fast local model for discovery and the first plan, validate architecture with a stronger model or primary agent, delegate small independent coding tasks locally, and use a separate reviewer for UI, accessibility, and final quality.
@@ -77,6 +81,8 @@ During development, split work into small measurable deliverables, give each loc
 
 Before changing models, create a short handoff with the goal, completed work, changed files, known issues, tests, and one next step. Give the next model only that summary and the required context; continue from the current state instead of restarting.
 
+For multi-agent work, use the role boundaries in [agents/orchestrator.md](agents/orchestrator.md) and [agents/model-router.md](agents/model-router.md). Do not assign overlapping write scopes.
+
 ## 5. Use local agents
 
 Prefer local models for repository exploration, small well-defined changes, tests, lint and formatting, documentation drafts, repetitive transformations, and first-pass UI, performance, or accessibility scans.
@@ -84,6 +90,8 @@ Prefer local models for repository exploration, small well-defined changes, test
 Do not use a local model alone when requirements are ambiguous and costly, architecture spans many files, code is security-critical, production data or credentials are involved, or the result cannot be verified.
 
 If a local agent is unavailable, briefly report the error and delegate to the next suitable model. Never assume availability or secretly download a model.
+
+For a local-agent handoff, read [references/handoff-protocol.md](references/handoff-protocol.md). For review and approval boundaries, read [agents/reviewer.md](agents/reviewer.md).
 
 ## 6. Control tokens and cost
 
@@ -106,6 +114,8 @@ Run a short appropriate check at each stage:
 - **Delivery:** diff, test result, changed files, and run instructions.
 
 The primary agent owns these checks even when a local agent reports completion.
+
+Use the relevant scenarios in `evals/` to verify model routing, local-agent delegation, and handoffs. A routing decision is incomplete until the selected model, reason, fallback, and evidence are recorded.
 
 ## 8. Handoff format
 
