@@ -15,11 +15,13 @@ It helps AI systems switch between local and hosted models according to task com
 ```text
 adaptive-model-orchestrator/
 ├── SKILL.md              # Portable orchestration instructions
+├── SKILL.tr.md           # Turkish full reference
+├── SKILL.de.md           # German full reference
 ├── README.md             # Documentation and usage guide
 ├── LICENSE               # MIT license
 ├── references/
-│   ├── SKILL.tr.md       # Turkish reference
-│   └── SKILL.de.md       # German reference
+│   ├── SKILL.tr.md       # Turkish documentation link
+│   └── SKILL.de.md       # German documentation link
 └── agents/
     └── openai.yaml       # Optional Codex UI metadata
 ```
