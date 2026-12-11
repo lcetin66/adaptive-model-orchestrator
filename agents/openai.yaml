@@ -1,0 +1,4 @@
+interface:
+  display_name: "Adaptive Model Orchestrator"
+  short_description: "Göreve göre yerel veya bulut modelini seçer."
+  default_prompt: "Bu projeyi görevlere böl, uygun yerel modelleri önce keşfet ve her aşama için en hızlı yeterli modeli seçerek çalış."
