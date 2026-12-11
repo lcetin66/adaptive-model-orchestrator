@@ -1,4 +1,7 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 LCetin
+// SPDX-License-Identifier: MIT
+
 
 const task = process.argv.slice(2).join(" ").trim();
 if (!task) {

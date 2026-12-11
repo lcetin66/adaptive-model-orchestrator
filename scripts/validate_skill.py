@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 LCetin
+# SPDX-License-Identifier: MIT
+
 """Small dependency-free validator for the package layout and skill links."""
 
 from pathlib import Path

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 LCetin
+# SPDX-License-Identifier: MIT
+
 set -euo pipefail
 
 echo "Available local runtimes:"
