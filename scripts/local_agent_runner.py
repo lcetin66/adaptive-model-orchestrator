@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 LCetin
+# SPDX-License-Identifier: MIT
+
+"""Safe local-model adapter for Ollama and OpenAI-compatible local servers.
+
+Supported protocols:
+* Ollama native ``/api/chat``
+* OpenAI-compatible ``/v1/chat/completions`` used by llama.cpp, LM Studio,
+  vLLM, LocalAI and compatible local servers
+
+The model never receives an unrestricted shell or filesystem API. Workspace
+tools are executed by this primary runner and are constrained to ``--root``
+and ``--write-scope``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any, Final
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+MAX_BODY_BYTES: Final = 2 * 1024 * 1024
+MAX_FILE_BYTES: Final = 512 * 1024
+MAX_TOOL_ROUNDS: Final = 8
+
+
+def local_endpoint(url: str) -> bool:
+    host = urlparse(url).hostname
+    return host in {"localhost", "127.0.0.1", "::1"}
+
+
+def safe_path(root: Path, value: str) -> Path:
+    candidate = (root / value).resolve()
+    try:
+        candidate.relative_to(root.resolve())
+    except ValueError as error:
+        raise ValueError("path escapes workspace root") from error
+    return candidate
+
+
+def relative_name(root: Path, path: Path) -> str:
+    return path.resolve().relative_to(root.resolve()).as_posix()
+
+
+def allowed_path(root: Path, value: str, scope: set[str]) -> Path:
+    path = safe_path(root, value)
+    if scope and relative_name(root, path) not in scope:
+        raise ValueError("path is outside declared write scope")
+    return path
+
+
+def tool_schema() -> list[dict[str, Any]]:
+    return [
+        {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 text file inside the workspace.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+        {"type": "function", "function": {"name": "write_file", "description": "Write a UTF-8 text file inside the declared write scope.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
+        {"type": "function", "function": {"name": "apply_patch", "description": "Apply a unified git diff restricted to the declared write scope.", "parameters": {"type": "object", "properties": {"patch": {"type": "string"}}, "required": ["patch"]}}},
+        {"type": "function", "function": {"name": "run_test", "description": "Run the primary agent's preconfigured test command.", "parameters": {"type": "object", "properties": {}, "additionalProperties": False}}},
+    ]
+
+
+def changed_files(root: Path) -> set[str]:
+    result = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"], cwd=root, capture_output=True, text=True, check=True)
+    values = set()
+    for record in result.stdout.split("\0"):
+        if len(record) >= 4:
+            value = record[3:]
+            values.add(value.split(" -> ", 1)[-1].strip())
+    return values
+
+
+def patch_paths(patch: str) -> set[str]:
+    paths: set[str] = set()
+    for line in patch.splitlines():
+        if line.startswith(("--- a/", "+++ b/")):
+            value = line[6:]
+            if value == "/dev/null":
+                continue
+            if not value or value.startswith("/") or ".." in Path(value).parts:
+                raise ValueError("patch contains an unsafe path")
+            if line.startswith("+++ b/"):
+                paths.add(value)
+    if not paths:
+        raise ValueError("patch has no repository file targets")
+    return paths
+
+
+class Workspace:
+    def __init__(self, root: Path, scope: set[str], test_command: list[str] | None) -> None:
+        self.root = root.resolve()
+        self.scope = scope
+        self.test_command = test_command
+        self.tested_files: set[str] | None = None
+
+    def call(self, name: str, args: Mapping[str, Any]) -> str:
+        if name == "read_file":
+            path = safe_path(self.root, str(args.get("path", "")))
+            data = path.read_bytes()
+            if len(data) > MAX_FILE_BYTES:
+                raise ValueError("file exceeds the 512 KiB safety limit")
+            return data.decode("utf-8")
+        if name == "write_file":
+            path = allowed_path(self.root, str(args.get("path", "")), self.scope)
+            content = str(args.get("content", ""))
+            if len(content.encode("utf-8")) > MAX_FILE_BYTES:
+                raise ValueError("file exceeds the 512 KiB safety limit")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+            return f"wrote {relative_name(self.root, path)}"
+        if name == "apply_patch":
+            patch = str(args.get("patch", ""))
+            paths = patch_paths(patch)
+            if self.scope and not paths <= self.scope:
+                raise ValueError("patch targets files outside declared write scope")
+            check = subprocess.run(["git", "apply", "--check", "--whitespace=error"], input=patch, text=True, cwd=self.root, capture_output=True, check=False)
+            if check.returncode:
+                raise ValueError(f"patch rejected: {check.stderr.strip()[:500]}")
+            subprocess.run(["git", "apply", "--whitespace=error"], input=patch, text=True, cwd=self.root, capture_output=True, check=True)
+            return f"applied patch to {', '.join(sorted(paths))}"
+        if name == "run_test":
+            if not self.test_command:
+                raise ValueError("no primary test command was configured")
+            result = subprocess.run(self.test_command, cwd=self.root, capture_output=True, text=True, timeout=120, check=False)
+            output = (result.stdout + result.stderr)[-4000:]
+            if result.returncode:
+                raise ValueError(f"test failed ({result.returncode}): {output}")
+            self.tested_files = changed_files(self.root)
+            return output or "test passed"
+        raise ValueError(f"unknown tool: {name}")
+
+
+def request_json(url: str, payload: Mapping[str, Any], headers: Mapping[str, str], timeout: float) -> Mapping[str, Any]:
+    encoded = json.dumps(payload).encode("utf-8")
+    request = Request(url, data=encoded, headers={"Content-Type": "application/json", **headers}, method="POST")
+    with urlopen(request, timeout=timeout) as response:  # noqa: S310
+        body = response.read(MAX_BODY_BYTES + 1)
+    if len(body) > MAX_BODY_BYTES:
+        raise ValueError("server response exceeds the 2 MiB safety limit")
+    value = json.loads(body.decode("utf-8"))
+    if not isinstance(value, Mapping):
+        raise ValueError("server response must be a JSON object")
+    return value
+
+
+def extract_message(protocol: str, response: Mapping[str, Any]) -> Mapping[str, Any]:
+    if protocol == "ollama":
+        message = response.get("message", {})
+    else:
+        choices = response.get("choices", [])
+        message = choices[0].get("message", {}) if choices else {}
+    if not isinstance(message, Mapping):
+        return {}
+    return message
+
+
+def run(args: argparse.Namespace) -> dict[str, Any]:
+    if not args.allow_remote and not local_endpoint(args.endpoint):
+        return {"status": "unavailable", "reason": "remote-endpoint-requires-explicit-allow-remote"}
+    root = Path(args.root).resolve()
+    scope = set(args.write_scope)
+    command = json.loads(args.test_command) if args.test_command else None
+    if command is not None and (not isinstance(command, list) or not all(isinstance(item, str) for item in command)):
+        raise ValueError("test-command must be a JSON string array")
+    workspace = Workspace(root, scope, command)
+    baseline = changed_files(root)
+    protocol = args.protocol
+    if protocol == "auto":
+        protocol = "ollama" if "/api" in args.endpoint else "openai-compatible"
+    endpoint = args.endpoint.rstrip("/")
+    if protocol == "ollama" and not endpoint.endswith("/api/chat"):
+        endpoint += "/api/chat"
+    if protocol == "openai-compatible" and not endpoint.endswith("/chat/completions"):
+        endpoint += "/v1/chat/completions"
+    messages: list[dict[str, Any]] = [{"role": "user", "content": args.task}]
+    headers = {}
+    if args.api_key_env and os.getenv(args.api_key_env):
+        headers["Authorization"] = f"Bearer {os.environ[args.api_key_env]}"
+    tools = tool_schema() if args.mode == "workspace-agent" else []
+    for _ in range(MAX_TOOL_ROUNDS):
+        if protocol == "ollama":
+            payload = {"model": args.model, "messages": messages, "stream": False}
+            if tools:
+                payload["tools"] = tools
+        else:
+            payload = {"model": args.model, "messages": messages, "stream": False}
+            if tools:
+                payload["tools"] = tools
+                payload["tool_choice"] = "auto"
+        response = request_json(endpoint, payload, headers, args.timeout)
+        message = extract_message(protocol, response)
+        calls = message.get("tool_calls", [])
+        if not calls:
+            actual = changed_files(root) - baseline
+            if actual and workspace.tested_files == actual:
+                return {"status": "completed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "nextStep": "primary review"}
+            if actual:
+                return {"status": "failed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": [], "risks": ["real diff exists without a passing post-change test"], "nextStep": "run the configured test command"}
+            return {"status": "no-op", "mode": args.mode, "patchMode": "proposal", "proposal": message.get("content", ""), "changedFiles": [], "tests": [], "risks": ["no verified tool call or diff"], "nextStep": "primary review"}
+        messages.append(dict(message))
+        for call in calls:
+            function = call.get("function", {})
+            name = function.get("name")
+            raw_arguments = function.get("arguments", {})
+            arguments = json.loads(raw_arguments) if isinstance(raw_arguments, str) else raw_arguments
+            try:
+                output = workspace.call(str(name), arguments)
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                output = f"tool error: {error}"
+            if protocol == "ollama":
+                messages.append({"role": "tool", "content": output})
+            else:
+                messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
+    raise RuntimeError("tool-call round limit exceeded")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--endpoint", required=True)
+    parser.add_argument("--protocol", choices=("auto", "ollama", "openai-compatible"), default="auto")
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--task", required=True)
+    parser.add_argument("--root", default=".")
+    parser.add_argument("--mode", choices=("proposal", "workspace-agent"), default="proposal")
+    parser.add_argument("--write-scope", action="append", default=[])
+    parser.add_argument("--test-command", help="JSON array configured by the primary agent")
+    parser.add_argument("--api-key-env")
+    parser.add_argument("--allow-remote", action="store_true")
+    parser.add_argument("--timeout", type=float, default=30.0)
+    args = parser.parse_args()
+    try:
+        print(json.dumps(run(args), indent=2, sort_keys=True))
+        return 0
+    except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as error:
+        print(json.dumps({"status": "failed", "reason": str(error), "changedFiles": [], "tests": []}))
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

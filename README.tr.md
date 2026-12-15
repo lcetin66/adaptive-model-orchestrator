@@ -29,6 +29,19 @@ sağlar.
 - Türkçe/locale uyumlu ajan kimliği
 - Python/Node syntax, lint, unit ve security testleri
 
+Yerel ve hosted sağlayıcılar için ortak tool sözleşmesi eklendi. Ollama,
+llama.cpp/LM Studio/vLLM/LocalAI uyumlu sunucular, Anthropic ve Gemini kendi
+protokolleriyle normalize edilir. Copilot için aynı sözleşme CLI/IDE host
+adapter’ı üzerinden kullanılır.
+
+## Runtime v1.1 düzeltmeleri
+
+- Ollama erişimi ve model listesi read-only capability probe ile kontrol edilir.
+- Model listesi, dosya/terminal yetkisi kanıtı sayılmaz; varsayılan mod `proposal`dır.
+- Yerel model boyutu ile fiziksel bellek için muhafazakâr kapasite raporu üretilir.
+- Terminal ajan sonuçları terminal durumlarda otomatik kapanış bilgisi taşır.
+- Kota anahtarı yoksa sağlayıcı çağrısı yapılmaz; durum `unknown` olarak kullanıcı kararına bırakılır.
+
 ## Dil dosyaları
 
 - [English README](README.md)

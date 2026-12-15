@@ -28,6 +28,18 @@ LINKED: Final = (
     "references/context-budgeting.md",
     "agents/orchestrator.md",
 )
+HELPERS: Final = (
+    "scripts/capability_probe.py",
+    "scripts/capacity_report.py",
+    "scripts/quota_probe.mjs",
+    "scripts/thread_lifecycle.py",
+    "scripts/local_agent_runner.py",
+    "scripts/provider_adapters.py",
+    "scripts/provider_runner.py",
+    "scripts/copilot_host_adapter.py",
+    "scripts/model_health.py",
+    "scripts/environment_inventory.py",
+)
 
 
 def main() -> int:
@@ -47,6 +59,9 @@ def main() -> int:
     for link in LINKED:
         if not (root / link).is_file():
             errors.append("missing linked resource: " + link)
+    for helper in HELPERS:
+        if not (root / helper).is_file():
+            errors.append("missing runtime helper: " + helper)
     if errors:
         print("FAIL")
         print("\n".join(f"- {error}" for error in errors))
