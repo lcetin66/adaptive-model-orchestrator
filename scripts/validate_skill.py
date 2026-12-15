@@ -19,7 +19,18 @@ def main() -> int:
         errors.append("SKILL.md frontmatter is incomplete")
     if missing:
         errors.append("missing: " + ", ".join(missing))
-    for link in ["references/model-routing.md", "references/handoff-protocol.md", "agents/orchestrator.md"]:
+    for link in [
+        "references/model-routing.md",
+        "references/handoff-protocol.md",
+        "references/execution-contract.md",
+        "references/provider-credentials.md",
+        "references/quota-and-consent.md",
+        "references/capacity-and-failure.md",
+        "references/localized-identity.md",
+        "references/retry-and-quota-policies.md",
+        "references/context-budgeting.md",
+        "agents/orchestrator.md",
+    ]:
         if not (root / link).is_file():
             errors.append("missing linked resource: " + link)
     if errors:

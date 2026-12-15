@@ -1,5 +1,7 @@
 # 🧠 Adaptive Model Orchestrator
 
+**Version: 1.1.0**
+
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
 [![License](https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square)](LICENSE)
@@ -22,7 +24,14 @@ adaptive-model-orchestrator/
 │   ├── model-routing.md
 │   ├── local-models.md
 │   ├── provider-adapters.md
+│   ├── provider-credentials.md
 │   ├── handoff-protocol.md
+│   ├── execution-contract.md
+│   ├── quota-and-consent.md
+│   ├── capacity-and-failure.md
+│   ├── localized-identity.md
+│   ├── retry-and-quota-policies.md
+│   ├── context-budgeting.md
 │   ├── task-complexity.md
 │   ├── security-and-risk.md
 │   ├── SKILL.tr.md       # Turkish documentation link
@@ -35,7 +44,11 @@ adaptive-model-orchestrator/
 ├── evals/
 │   ├── model-selection.md
 │   ├── handoff.md
-│   └── local-agent-routing.md
+│   ├── local-agent-routing.md
+│   ├── local-agent-integration.md
+│   └── quota-and-capacity.md
+├── tests/
+│   └── test_verify_patch.py
 ├── docs/
 │   ├── getting-started.md
 │   ├── codex.md
@@ -44,6 +57,11 @@ adaptive-model-orchestrator/
 │   └── copilot.md
 ├── scripts/
 │   ├── validate_skill.py
+│   ├── verify_patch.py
+│   ├── identity_report.mjs
+│   ├── agent_state.py
+│   ├── quota_report.mjs
+│   ├── context_budget.py
 │   ├── check_environment.sh
 │   └── route_report.mjs
 └── LICENSE               # MIT license
@@ -74,6 +92,9 @@ adaptive-model-orchestrator/
 - **Implementation:** route coding, refactoring, tests, and repetitive transformations efficiently.
 - **Design work:** choose suitable agents for UI, UX, accessibility, and motion tasks.
 - **Quality gates:** use stronger or independent review for security, authentication, deployment, and other high-risk work.
+- **Execution evidence:** require an observable diff and execution contract before accepting coding work as completed.
+- **Provider trust:** require explicit credential, quota, data-flow, and external-call consent before using a hosted provider.
+- **Capacity honesty:** explain when a local model or computer cannot reliably satisfy a task instead of accepting fabricated output.
 - **Delivery:** verify the result and leave a concise, reusable handoff summary.
 
 ## 🧭 Routing Principles
@@ -131,3 +152,25 @@ NEXT STEP:
 ## 📄 License
 
 MIT. See [LICENSE](LICENSE).
+
+## v1.1 Changes
+
+Version 1.1 focuses on agent execution reliability and evidence-based task
+completion:
+
+- Added an execution contract with explicit `completed`, `no-op`, `failed`,
+  and `unavailable` states.
+- Added patch verification against the real Git working tree and declared
+  write scope.
+- Added a rule that plan-only agent responses cannot be treated as completed
+  coding work.
+- Added an execution-contract evaluation case for no-op detection and scope
+  violations.
+- Fixed the package validator so it resolves the repository's `references/`
+  routing and handoff files correctly.
+- Added provider credential, quota/consent, local-capacity, and localized-agent
+  identity guidance for cross-provider workflows.
+- Added deterministic agent retry/fallback and quota decision helpers, with
+  unit coverage for no-op retries, unsupported models, and quota thresholds.
+- Added context budgeting that removes unrelated history while preserving
+  goals, constraints, decisions, risks, and the next step.
