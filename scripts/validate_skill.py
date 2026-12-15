@@ -8,7 +8,14 @@ import sys
 from pathlib import Path
 from typing import Final
 
-REQUIRED: Final = ("SKILL.md", "README.md", "LICENSE", "agents/openai.yaml")
+REQUIRED: Final = (
+    "SKILL.md",
+    "README.md",
+    "README.tr.md",
+    "README.de.md",
+    "LICENSE",
+    "agents/openai.yaml",
+)
 LINKED: Final = (
     "references/model-routing.md",
     "references/handoff-protocol.md",

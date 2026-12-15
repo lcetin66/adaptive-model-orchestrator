@@ -1,5 +1,7 @@
 # Adaptive Model Orchestrator — Deutsch
 
+**Version: 1.1.0**
+
 ## Zweck
 
 Wähle für jede Aufgabe das passende Modell und Arbeitstempo anhand von Qualität, Kontext, Kosten, Latenz und verfügbaren lokalen Modellen. Bevorzuge schnelle lokale Modelle, solange sie die Aufgabe zuverlässig bewältigen; wechsle bei höherer Komplexität oder höherem Risiko zu einem stärkeren lokalen oder gehosteten Modell.
@@ -72,3 +74,18 @@ TESTS:
 RISIKEN/BLOCKER:
 NÄCHSTER SCHRITT:
 ```
+
+## Änderungen in v1.1
+
+- Ein Execution Contract für Coding-Aufgaben mit `completed`, `no-op`,
+  `failed` und `unavailable` wurde ergänzt.
+- Ein Patch-Verifier prüft echten Git-Diff, Write Scope und Testnachweise.
+- Capability-Probes, deterministische Retry/Fallback-Regeln und Thread-Lifecycle
+  wurden definiert.
+- Credential-Sicherheit, Quota/Budget-Zustimmung und ein Consent-Gate für
+  externe Aufrufe wurden ergänzt.
+- Bei unzureichender lokaler Modell- oder Hardwarekapazität werden Ursache,
+  Evidenz und kontrollierte Fallback-Optionen ausgegeben.
+- Ein Context-Budget filtert irrelevante Gesprächshistorie.
+- Python- und Node-Hilfsprogramme verfügen über Lint-, Syntax-, Unit- und
+  Sicherheitsprüfungen.

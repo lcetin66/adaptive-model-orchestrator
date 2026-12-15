@@ -1,0 +1,40 @@
+# Adaptive Model Orchestrator — Deutsch
+
+**Version: 1.1.0**
+
+AMO ist ein provider-neutrales Skill-Paket, das je nach Aufgabenphase,
+Kontextkapazität, Qualitätsbedarf, Kosten und verfügbaren Werkzeugen das
+passende KI-Modell und den passenden Agenten auswählt.
+
+## Installation
+
+```bash
+npx skills add https://github.com/lcetin66/adaptive-model-orchestrator
+```
+
+Die Installation des gesamten Pakets wird empfohlen. `SKILL.md` enthält die
+Kernanweisungen; `references/`, `agents/`, `evals/` und `scripts/` enthalten die
+v1.1-Regeln für Routing und Verifikation.
+
+## Änderungen in v1.1
+
+- Execution Contract und Verifikation des echten Git-Diffs
+- Plan-only-Ergebnisse werden als `no-op` statt als Erfolg behandelt
+- Capability-Probes und deterministische Retry-/Fallback-Regeln
+- Write-Scope- und Thread-Lifecycle-Prüfungen
+- Sicherheit für Provider-Credentials und Zustimmung vor externen Aufrufen
+- Warnungen für tägliche, wöchentliche und monatliche Quotas sowie Task-Budgets
+- Erklärung unzureichender lokaler Modell- oder Hardwarekapazität
+- Context-Budget zur Reduzierung irrelevanter Gesprächshistorie
+- Lokalisierte Agentenidentität
+- Python-/Node-Syntax-, Lint-, Unit- und Sicherheitsprüfungen
+
+## Sprachdateien
+
+- [English README](README.md)
+- [Türkisches Skill](SKILL.tr.md)
+- [Deutsches Skill](SKILL.de.md)
+
+## Lizenz
+
+MIT. Siehe [LICENSE](LICENSE) für Details.

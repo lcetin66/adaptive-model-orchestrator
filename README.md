@@ -20,6 +20,8 @@ adaptive-model-orchestrator/
 ├── SKILL.tr.md           # Turkish full reference
 ├── SKILL.de.md           # German full reference
 ├── README.md             # Documentation and usage guide
+├── README.tr.md          # Turkish documentation
+├── README.de.md          # German documentation
 ├── references/
 │   ├── model-routing.md
 │   ├── local-models.md
@@ -81,8 +83,8 @@ adaptive-model-orchestrator/
 ### 🌍 Documentation Languages
 
 - [English — `SKILL.md`](SKILL.md)
-- [Türkçe — `SKILL.tr.md`](references/SKILL.tr.md)
-- [Deutsch — `SKILL.de.md`](references/SKILL.de.md)
+- [Türkçe — `README.tr.md`](README.tr.md)
+- [Deutsch — `README.de.md`](README.de.md)
 
 ## 🚀 What It Covers
 

@@ -37,6 +37,17 @@ class V11ContractTests(unittest.TestCase):
                 pattern.search(path.read_text(encoding="utf-8")), str(path)
             )
 
+    def test_localized_docs_describe_v11(self):
+        for name in (
+            "README.md",
+            "README.tr.md",
+            "README.de.md",
+            "SKILL.tr.md",
+            "SKILL.de.md",
+        ):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIn("1.1", text, name)
+
 
 if __name__ == "__main__":
     unittest.main()
