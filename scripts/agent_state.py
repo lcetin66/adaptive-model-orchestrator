@@ -8,12 +8,18 @@ from __future__ import annotations
 
 import json
 import sys
+from collections.abc import Mapping
+from typing import Any, Final, TextIO
+
+VALID_STATUSES: Final = {"completed", "no-op", "failed", "timeout", "unavailable"}
 
 
-def decide(payload: dict) -> dict:
+def decide(payload: Mapping[str, Any]) -> dict[str, Any]:
     status = payload.get("status")
     retry_count = int(payload.get("retryCount", 0))
     supported = payload.get("modelSupported", True)
+    if status not in VALID_STATUSES:
+        return {"decision": "stop", "reason": "unknown-status", "retry": False}
     if not supported:
         return {"decision": "fallback", "reason": "model-unavailable", "retry": False}
     if status == "completed":
@@ -23,18 +29,24 @@ def decide(payload: dict) -> dict:
     if status == "timeout" and retry_count < 1:
         return {"decision": "retry", "reason": "single-timeout-retry", "retry": True}
     if status in {"no-op", "failed", "timeout", "unavailable"}:
-        return {"decision": "fallback", "reason": "retry-budget-exhausted", "retry": False}
-    return {"decision": "stop", "reason": "unknown-status", "retry": False}
+        return {
+            "decision": "fallback",
+            "reason": "retry-budget-exhausted",
+            "retry": False,
+        }
+    raise AssertionError("unreachable status branch")
 
 
-def main() -> int:
+def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
     try:
-        payload = json.load(sys.stdin)
+        payload = json.load(stdin)
+        if not isinstance(payload, Mapping):
+            raise TypeError("input must be a JSON object")
         result = decide(payload)
-    except (ValueError, TypeError, json.JSONDecodeError) as error:
-        print(json.dumps({"error": str(error)}))
+    except (json.JSONDecodeError, TypeError, ValueError) as error:
+        print(json.dumps({"error": str(error)}), file=stdout)
         return 1
-    print(json.dumps(result, sort_keys=True))
+    print(json.dumps(result, sort_keys=True), file=stdout)
     return 0
 
 

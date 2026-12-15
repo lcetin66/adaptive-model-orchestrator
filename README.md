@@ -174,3 +174,6 @@ completion:
   unit coverage for no-op retries, unsupported models, and quota thresholds.
 - Added context budgeting that removes unrelated history while preserving
   goals, constraints, decisions, risks, and the next step.
+- Modernized the Python and Node.js helpers with explicit typing, validated CLI
+  input, robust error handling, executable script entry points, and lint/format
+  checks.

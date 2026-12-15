@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Copyright (c) 2026 LCetin
 # SPDX-License-Identifier: MIT
 
@@ -8,7 +7,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-
 
 ROOT = Path(__file__).resolve().parents[1]
 VERIFY = ROOT / "scripts" / "verify_patch.py"
@@ -37,9 +35,17 @@ class VerifyPatchTests(unittest.TestCase):
         contract_path = self.repo / "contract.json"
         contract_path.write_text(json.dumps(contract), encoding="utf-8")
         return subprocess.run(
-            [sys.executable, str(VERIFY), str(contract_path), "--root", str(self.repo), *extra],
+            [
+                sys.executable,
+                str(VERIFY),
+                str(contract_path),
+                "--root",
+                str(self.repo),
+                *extra,
+            ],
             capture_output=True,
             text=True,
+            check=False,
         )
 
     def test_completed_requires_and_accepts_real_diff(self):

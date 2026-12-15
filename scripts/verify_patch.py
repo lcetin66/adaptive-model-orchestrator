@@ -10,15 +10,16 @@ import argparse
 import json
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any, Final
 
-
-STATUSES = {"completed", "no-op", "failed", "unavailable"}
+STATUSES: Final = {"completed", "no-op", "failed", "unavailable"}
 
 
 def git_changed_files(root: Path) -> set[str]:
     result = subprocess.run(
-        ["git", "status", "--short"],
+        ["git", "status", "--short", "--untracked-files=all"],
         cwd=root,
         check=True,
         capture_output=True,
@@ -53,7 +54,7 @@ def load_baseline(path: Path | None) -> set[str]:
     return baseline
 
 
-def relative_paths(values: list[str]) -> tuple[set[str], list[str]]:
+def relative_paths(values: Sequence[str]) -> tuple[set[str], list[str]]:
     paths: set[str] = set()
     errors: list[str] = []
     for value in values:
@@ -65,7 +66,7 @@ def relative_paths(values: list[str]) -> tuple[set[str], list[str]]:
     return paths, errors
 
 
-def load_contract(path: Path) -> tuple[dict, list[str]]:
+def load_contract(path: Path) -> tuple[dict[str, Any], list[str]]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as error:

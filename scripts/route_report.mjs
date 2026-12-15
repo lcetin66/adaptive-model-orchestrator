@@ -10,10 +10,10 @@ if (!task) {
 }
 
 const text = task.toLowerCase();
-const highRisk = /(auth|security|payment|production|delete|migration|credential|secret)/.test(text);
-const ui = /(ui|ux|frontend|design|animation|accessibility|responsive)/.test(text);
-const code = /(code|bug|fix|test|refactor|implement)/.test(text);
-const discovery = /(inspect|discover|search|summarize|inventory|requirements)/.test(text);
+const highRisk = /\b(auth|security|payment|production|delete|migration|credential|secret)\b/.test(text);
+const ui = /\b(ui|ux|frontend|design|animation|accessibility|responsive)\b/.test(text);
+const code = /\b(code|bug|fix|test|refactor|implement)\b/.test(text);
+const discovery = /\b(inspect|discover|search|summarize|inventory|requirements)\b/.test(text);
 
 let recommendation = "fast local model";
 let taskType = "planning";

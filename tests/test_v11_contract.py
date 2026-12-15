@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 # Copyright (c) 2026 LCetin
 # SPDX-License-Identifier: MIT
 
@@ -6,14 +5,18 @@ import re
 import unittest
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class V11ContractTests(unittest.TestCase):
     def test_handoff_requires_scope_and_relevant_files(self):
         text = (ROOT / "references/handoff-protocol.md").read_text(encoding="utf-8")
-        for field in ("WRITE_SCOPE:", "RELEVANT_FILES:", "CHANGED_FILES:", "TEST_COMMAND:"):
+        for field in (
+            "WRITE_SCOPE:",
+            "RELEVANT_FILES:",
+            "CHANGED_FILES:",
+            "TEST_COMMAND:",
+        ):
             self.assertIn(field, text)
 
     def test_credential_guidance_forbids_secret_leaks(self):
@@ -30,7 +33,9 @@ class V11ContractTests(unittest.TestCase):
                 continue
             if path.suffix not in {".md", ".py", ".mjs", ".yaml", ".sh", ".json"}:
                 continue
-            self.assertIsNone(pattern.search(path.read_text(encoding="utf-8")), str(path))
+            self.assertIsNone(
+                pattern.search(path.read_text(encoding="utf-8")), str(path)
+            )
 
 
 if __name__ == "__main__":

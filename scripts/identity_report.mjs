@@ -22,13 +22,13 @@ const displayName = names.find((name) => !used.has(name));
 
 if (!displayName) {
   console.error(JSON.stringify({ status: "unavailable", reason: "no-unused-name" }));
-  process.exit(1);
+  process.exitCode = 1;
+} else {
+  console.log(JSON.stringify({
+    status: "available",
+    locale,
+    role,
+    displayName,
+    fallbackLocale: locale in pools ? null : "en-US",
+  }, null, 2));
 }
-
-console.log(JSON.stringify({
-  status: "available",
-  locale,
-  role,
-  displayName,
-  fallbackLocale: locale in pools ? null : "en-US",
-}, null, 2));
