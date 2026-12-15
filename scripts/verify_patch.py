@@ -15,21 +15,23 @@ from pathlib import Path
 from typing import Any, Final
 
 STATUSES: Final = {"completed", "no-op", "failed", "unavailable"}
+MAX_CONTRACT_BYTES: Final = 262_144
+MAX_BASELINE_BYTES: Final = 1_048_576
 
 
 def git_changed_files(root: Path) -> set[str]:
     result = subprocess.run(
-        ["git", "status", "--short", "--untracked-files=all"],
+        ["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
         cwd=root,
         check=True,
         capture_output=True,
         text=True,
     )
     changed: set[str] = set()
-    for line in result.stdout.splitlines():
-        if len(line) < 4:
+    for record in result.stdout.split("\0"):
+        if len(record) < 4:
             continue
-        path = line[3:]
+        path = record[3:]
         if " -> " in path:
             path = path.split(" -> ", 1)[1]
         changed.add(path.strip())
@@ -40,7 +42,10 @@ def load_baseline(path: Path | None) -> set[str]:
     if path is None:
         return set()
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        raw = path.read_bytes()
+        if len(raw) > MAX_BASELINE_BYTES:
+            raise ValueError("baseline exceeds the 1 MiB safety limit")
+        lines = raw.decode("utf-8").splitlines()
     except OSError as error:
         raise ValueError(f"cannot read baseline: {error}") from error
     baseline: set[str] = set()
@@ -68,8 +73,11 @@ def relative_paths(values: Sequence[str]) -> tuple[set[str], list[str]]:
 
 def load_contract(path: Path) -> tuple[dict[str, Any], list[str]]:
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+        raw = path.read_bytes()
+        if len(raw) > MAX_CONTRACT_BYTES:
+            raise ValueError("contract exceeds the 256 KiB safety limit")
+        value = json.loads(raw.decode("utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError, json.JSONDecodeError) as error:
         return {}, [f"cannot read contract: {error}"]
     if not isinstance(value, dict):
         return {}, ["contract must be a JSON object"]

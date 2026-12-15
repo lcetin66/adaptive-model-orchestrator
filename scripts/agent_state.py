@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any, Final, TextIO
 
 VALID_STATUSES: Final = {"completed", "no-op", "failed", "timeout", "unavailable"}
+MAX_INPUT_BYTES: Final = 1_048_576
 
 
 def decide(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -37,12 +38,19 @@ def decide(payload: Mapping[str, Any]) -> dict[str, Any]:
     raise AssertionError("unreachable status branch")
 
 
+def load_json(stdin: TextIO) -> Mapping[str, Any]:
+    raw = stdin.read(MAX_INPUT_BYTES + 1)
+    if len(raw.encode("utf-8")) > MAX_INPUT_BYTES:
+        raise ValueError("input exceeds the 1 MiB safety limit")
+    payload = json.loads(raw)
+    if not isinstance(payload, Mapping):
+        raise TypeError("input must be a JSON object")
+    return payload
+
+
 def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
     try:
-        payload = json.load(stdin)
-        if not isinstance(payload, Mapping):
-            raise TypeError("input must be a JSON object")
-        result = decide(payload)
+        result = decide(load_json(stdin))
     except (json.JSONDecodeError, TypeError, ValueError) as error:
         print(json.dumps({"error": str(error)}), file=stdout)
         return 1

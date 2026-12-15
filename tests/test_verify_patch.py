@@ -91,6 +91,32 @@ class VerifyPatchTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("write scope", result.stdout)
 
+    def test_parent_traversal_path_is_rejected(self):
+        result = self.run_verify(
+            {
+                "status": "completed",
+                "changedFiles": ["../outside.txt"],
+                "tests": [],
+                "risks": [],
+                "nextStep": "stop",
+            }
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("repository-relative", result.stdout)
+
+    def test_oversized_contract_is_rejected_without_traceback(self):
+        contract_path = self.repo / "contract.json"
+        contract_path.write_bytes(b"{" + (b"x" * (262_144 + 1)))
+        result = subprocess.run(
+            [sys.executable, str(VERIFY), str(contract_path), "--root", str(self.repo)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("contract exceeds", result.stdout)
+        self.assertNotIn("Traceback", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,7 @@ from typing import Any, Final, TextIO
 
 CRITICAL: Final = ("goal", "constraints", "decisions", "risks", "nextStep")
 OPTIONAL: Final = ("relevantFiles", "completed", "tests")
+MAX_INPUT_BYTES: Final = 1_048_576
 
 
 def as_lines(value: object) -> list[str]:
@@ -80,11 +81,19 @@ def render(data: Mapping[str, Any], max_chars: int = 4000) -> str:
     return result[: max_chars - len("\n[truncated]")] + "\n[truncated]"
 
 
+def load_json(stdin: TextIO) -> Mapping[str, Any]:
+    raw = stdin.read(MAX_INPUT_BYTES + 1)
+    if len(raw.encode("utf-8")) > MAX_INPUT_BYTES:
+        raise ValueError("input exceeds the 1 MiB safety limit")
+    data = json.loads(raw)
+    if not isinstance(data, Mapping):
+        raise TypeError("input must be a JSON object")
+    return data
+
+
 def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
     try:
-        data = json.load(stdin)
-        if not isinstance(data, Mapping):
-            raise TypeError("input must be a JSON object")
+        data = load_json(stdin)
         output = render(data, int(data.get("maxChars", 4000)))
     except (json.JSONDecodeError, TypeError, ValueError) as error:
         print(json.dumps({"error": str(error)}), file=stdout)

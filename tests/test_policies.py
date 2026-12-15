@@ -45,6 +45,17 @@ class PolicyTests(unittest.TestCase):
             {"decision": "fallback", "reason": "model-unavailable", "retry": False},
         )
 
+    def test_oversized_json_input_is_rejected(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/agent_state.py")],
+            input=json.dumps({"status": "no-op", "padding": "x" * (2**20)}),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("safety limit", result.stdout)
+
     def test_quota_requires_a_decision_at_eighty_five_percent(self):
         result = self.run_quota(
             {"period": "weekly", "used": 17, "limit": 20, "currency": "EUR"}
