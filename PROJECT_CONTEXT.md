@@ -62,3 +62,17 @@ identity proposal are recorded in:
 
 Read this file before changing AMO routing, agent execution or model fallback
 behavior. It is also copied to the second-brain and Graphify AMO contexts.
+
+## Local model coding-agent diagnosis and solution
+
+The verified local-agent issue and the proposed fix are recorded in:
+
+`LOCAL_AGENT_RUNNER_SOLUTION.md`
+
+Summary: local models are routed through `scripts/local_agent_runner.py` only
+when a capability probe, explicit workspace root/write scope, and primary test
+command are configured. The runner supports native Ollama and the
+OpenAI-compatible local protocol used by llama.cpp, LM Studio, vLLM and
+similar servers. Without that configuration they remain `proposal` agents.
+A local agent result is `completed` only after a real diff and post-change test
+are verified; plan-only or unchanged results are `no-op`.

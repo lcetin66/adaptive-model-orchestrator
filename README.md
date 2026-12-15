@@ -63,6 +63,14 @@ adaptive-model-orchestrator/
 │   ├── identity_report.mjs
 │   ├── agent_state.py
 │   ├── quota_report.mjs
+│   ├── quota_probe.mjs
+│   ├── capability_probe.py
+│   ├── capacity_report.py
+│   ├── thread_lifecycle.py
+│   ├── local_agent_runner.py
+│   ├── provider_adapters.py
+│   ├── provider_runner.py
+│   ├── copilot_host_adapter.py
 │   ├── context_budget.py
 │   ├── check_environment.sh
 │   └── route_report.mjs
@@ -98,6 +106,27 @@ adaptive-model-orchestrator/
 - **Provider trust:** require explicit credential, quota, data-flow, and external-call consent before using a hosted provider.
 - **Capacity honesty:** explain when a local model or computer cannot reliably satisfy a task instead of accepting fabricated output.
 - **Delivery:** verify the result and leave a concise, reusable handoff summary.
+
+Runtime helpers provide read-only Ollama capability probing, conservative local
+memory-fit reporting, terminal-state thread closure, and an OpenRouter quota
+probe. Missing credentials or provider-admin access produce an explicit
+`unknown` result and never trigger a billable call automatically.
+
+`provider_runner.py` normalizes native Ollama, OpenAI-compatible local servers,
+Anthropic, and Gemini tool calls into the same AMO workspace contract. Copilot
+uses the same contract through a host adapter because Copilot CLI and IDE
+extensions own the session and tool lifecycle.
+
+Model health evidence is recorded with `scripts/model_health.py`; a model that
+returns malformed output, no-op tool proposals, or failed tests is routed as
+`proposal-only` until a new verified smoke test changes its status.
+The runner stores this state under `.amo/model-health.json` by default and
+requires an explicit `--force-probe` to retest a rejected model.
+
+Run `scripts/environment_inventory.py` at project start to discover available
+local models, classify their intended purposes, compare local capacity, and
+produce an approval-gated cloud-only or local routing plan. It never downloads
+a model or spends against a cloud provider automatically.
 
 ## 🧭 Routing Principles
 

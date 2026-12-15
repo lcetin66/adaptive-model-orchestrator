@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -69,3 +70,46 @@ class PolicyTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "blocked")
         self.assertIn("stop-billable-call", result["actions"])
+
+    def test_thread_lifecycle_closes_terminal_results(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/thread_lifecycle.py")],
+            input=json.dumps({"agentId": "a-1", "status": "completed", "model": "local"}),
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        state = json.loads(result.stdout)
+        self.assertTrue(state["closed"])
+        self.assertEqual(state["closeReason"], "terminal:completed")
+
+    def test_capability_probe_does_not_claim_workspace_access(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "scripts/capability_probe.py"), "--base-url", "http://127.0.0.1:1"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        probe = json.loads(result.stdout)
+        self.assertEqual(probe["status"], "unavailable")
+        self.assertFalse(probe["filesystemAccess"])
+        self.assertEqual(probe["patchMode"], "proposal")
+
+    def test_capacity_report_rejects_model_larger_than_memory(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from capacity_report import report
+
+        self.assertEqual(report(8, memory=4 * 1024**3)["status"], "insufficient")
+
+    def test_quota_probe_without_key_does_not_spend(self):
+        env = {key: value for key, value in os.environ.items() if key != "OPENROUTER_API_KEY"}
+        result = subprocess.run(
+            ["node", str(ROOT / "scripts/quota_probe.mjs"), "openrouter"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        probe = json.loads(result.stdout)
+        self.assertEqual(probe["status"], "unknown")
+        self.assertIn("do-not-spend-automatically", probe["actions"])

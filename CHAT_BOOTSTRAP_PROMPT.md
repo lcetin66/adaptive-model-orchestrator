@@ -15,6 +15,7 @@ You are working on the **AMO — Adaptive Model Orchestrator** project.
 1. Read these files before making changes:
    - `/Users/lventctn/Developer/AMO/PROJECT_CONTEXT.md`
    - `/Users/lventctn/Developer/AMO/V1.1_AGENT_EXECUTION_HANDOFF.md`
+   - `/Users/lventctn/Developer/AMO/LOCAL_AGENT_RUNNER_SOLUTION.md`
    - `/Users/lventctn/Documents/ikinci-beyin/AMO-wiki/PROJECT_CONTEXT.md`
    - `/Users/lventctn/Documents/graphify-beyin/AMO/PROJECT_CONTEXT.md`
 2. Inspect the local project directory with `git status`, `git remote -v`, and

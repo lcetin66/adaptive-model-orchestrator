@@ -39,6 +39,12 @@ Before starting, discover only resources actually available:
 
 Never invent model availability. If a model or agent cannot be accessed, mark it unavailable and continue with the next suitable option.
 
+Use `scripts/environment_inventory.py` to present the discovered local models,
+their observed purposes, hardware-fit recommendations, and the approval-gated
+routing plan. If the user selects `cloud-only`, do not route to local models;
+apply the same task-role, capability, cost, quota, and verification rules to
+the user-approved hosted providers.
+
 For detailed provider checks, read [references/local-models.md](references/local-models.md). For provider-specific installation or loading, read [references/provider-adapters.md](references/provider-adapters.md).
 For provider credentials and trust boundaries, read [references/provider-credentials.md](references/provider-credentials.md). For quota and user consent, read [references/quota-and-consent.md](references/quota-and-consent.md).
 For local hardware/model fit and insufficient-capacity reporting, read [references/capacity-and-failure.md](references/capacity-and-failure.md). For localized agent identity, read [references/localized-identity.md](references/localized-identity.md).
@@ -102,6 +108,18 @@ and verify the reported result with [scripts/verify_patch.py](scripts/verify_pat
 before treating the task as completed. A plan-only response is `no-op`, not
 `completed`.
 
+Use `scripts/capability_probe.py` for a read-only Ollama endpoint/model probe.
+The probe must not infer filesystem or terminal access from model availability;
+without a separately verified workspace runner, route the model as `proposal`.
+Use `scripts/capacity_report.py` before recommending a local model and
+`scripts/thread_lifecycle.py` to close every terminal agent result.
+
+Use `scripts/local_agent_runner.py` for local tool loops. It supports native
+Ollama chat and the OpenAI-compatible local protocol used by llama.cpp,
+LM Studio, vLLM, LocalAI, and similar servers. Keep `proposal` as the default;
+enable `workspace-agent` only with an explicit root, write scope, and primary
+test command.
+
 ## 6. Control tokens and cost
 
 - Narrow large files to relevant sections before sending them to a model.
@@ -132,6 +150,10 @@ Never spend against an unknown quota or use an unapproved external provider.
 When a provider, model, quota, or local-capacity probe is unavailable, report
 the concrete reason and ask whether to stop, use a local fallback, or continue
 with an explicitly approved alternative.
+
+Use `scripts/quota_probe.mjs` only when the user has explicitly configured an
+approved provider credential. A missing credential or unsupported provider must
+remain `unknown`; it must not trigger a billable request.
 
 Use the relevant scenarios in `evals/` to verify model routing, local-agent delegation, and handoffs. A routing decision is incomplete until the selected model, reason, fallback, and evidence are recorded.
 
