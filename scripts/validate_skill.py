@@ -4,22 +4,47 @@
 
 """Small dependency-free validator for the package layout and skill links."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
+from typing import Final
 
-REQUIRED = ["SKILL.md", "README.md", "LICENSE", "agents/openai.yaml"]
+REQUIRED: Final = (
+    "SKILL.md",
+    "README.md",
+    "README.tr.md",
+    "README.de.md",
+    "LICENSE",
+    "agents/openai.yaml",
+)
+LINKED: Final = (
+    "references/model-routing.md",
+    "references/handoff-protocol.md",
+    "references/execution-contract.md",
+    "references/provider-credentials.md",
+    "references/quota-and-consent.md",
+    "references/capacity-and-failure.md",
+    "references/localized-identity.md",
+    "references/retry-and-quota-policies.md",
+    "references/context-budgeting.md",
+    "agents/orchestrator.md",
+)
+
 
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
     missing = [item for item in REQUIRED if not (root / item).is_file()]
     skill = root / "SKILL.md"
-    text = skill.read_text(encoding="utf-8") if skill.exists() else ""
-    errors = []
-    if not text.startswith("---\n") or "name:" not in text or "description:" not in text:
+    text = skill.read_text(encoding="utf-8") if skill.is_file() else ""
+    errors: list[str] = []
+    if (
+        not text.startswith("---\n")
+        or "name:" not in text
+        or "description:" not in text
+    ):
         errors.append("SKILL.md frontmatter is incomplete")
     if missing:
         errors.append("missing: " + ", ".join(missing))
-    for link in ["references/model-routing.md", "references/handoff-protocol.md", "agents/orchestrator.md"]:
+    for link in LINKED:
         if not (root / link).is_file():
             errors.append("missing linked resource: " + link)
     if errors:
@@ -28,6 +53,7 @@ def main() -> int:
         return 1
     print("OK: adaptive-model-orchestrator package layout is valid")
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

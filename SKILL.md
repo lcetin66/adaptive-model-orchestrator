@@ -1,5 +1,6 @@
 ---
 name: adaptive-model-orchestrator
+version: 1.1.0
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -39,6 +40,9 @@ Before starting, discover only resources actually available:
 Never invent model availability. If a model or agent cannot be accessed, mark it unavailable and continue with the next suitable option.
 
 For detailed provider checks, read [references/local-models.md](references/local-models.md). For provider-specific installation or loading, read [references/provider-adapters.md](references/provider-adapters.md).
+For provider credentials and trust boundaries, read [references/provider-credentials.md](references/provider-credentials.md). For quota and user consent, read [references/quota-and-consent.md](references/quota-and-consent.md).
+For local hardware/model fit and insufficient-capacity reporting, read [references/capacity-and-failure.md](references/capacity-and-failure.md). For localized agent identity, read [references/localized-identity.md](references/localized-identity.md).
+For compact relevant handoffs, read [references/context-budgeting.md](references/context-budgeting.md) and use the context budget helper when available.
 
 ## 2. Classify the task
 
@@ -93,6 +97,11 @@ If a local agent is unavailable, briefly report the error and delegate to the ne
 
 For a local-agent handoff, read [references/handoff-protocol.md](references/handoff-protocol.md). For review and approval boundaries, read [agents/reviewer.md](agents/reviewer.md).
 
+For coding tasks, require the [execution contract](references/execution-contract.md)
+and verify the reported result with [scripts/verify_patch.py](scripts/verify_patch.py)
+before treating the task as completed. A plan-only response is `no-op`, not
+`completed`.
+
 ## 6. Control tokens and cost
 
 - Narrow large files to relevant sections before sending them to a model.
@@ -115,6 +124,15 @@ Run a short appropriate check at each stage:
 
 The primary agent owns these checks even when a local agent reports completion.
 
+For coding work, the primary agent must compare the execution contract with the
+actual working-tree diff. A coding result is `completed` only when the expected
+write scope contains a real change and the relevant test or diff check passes.
+
+Never spend against an unknown quota or use an unapproved external provider.
+When a provider, model, quota, or local-capacity probe is unavailable, report
+the concrete reason and ask whether to stop, use a local fallback, or continue
+with an explicitly approved alternative.
+
 Use the relevant scenarios in `evals/` to verify model routing, local-agent delegation, and handoffs. A routing decision is incomplete until the selected model, reason, fallback, and evidence are recorded.
 
 ## 8. Handoff format
@@ -127,9 +145,11 @@ STAGE:
 TASK:
 ACTIVE MODEL/AGENT:
 REASON:
+WRITE_SCOPE:
+RELEVANT_FILES:
 COMPLETED:
-CHANGED FILES:
-TESTS:
+CHANGED_FILES:
+TEST_COMMAND:
 RISKS/BLOCKERS:
 NEXT STEP:
 ```

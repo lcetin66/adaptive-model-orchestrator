@@ -1,5 +1,7 @@
 # Adaptive Model Orchestrator — Türkçe
 
+**Sürüm: 1.1.0**
+
 ## Amaç
 
 Her görev için kalite, bağlam, maliyet, gecikme ve mevcut modellere göre en uygun modeli ve çalışma hızını seç. Yeterli olduğu sürece hızlı lokal modelleri önceliklendir; karmaşıklık veya risk arttığında daha güçlü bir lokal ya da bulut modele geç.
@@ -72,4 +74,20 @@ TEST:
 RİSK/BLOKER:
 SONRAKİ ADIM:
 ```
+
+## v1.1 değişiklikleri
+
+- Coding görevleri için execution contract eklendi: `completed`, `no-op`,
+  `failed` ve `unavailable`.
+- Gerçek Git diff’i, write scope’u ve test kanıtını doğrulayan patch verifier
+  eklendi.
+- Capability probe, deterministik retry/fallback ve thread lifecycle kuralları
+  tanımlandı.
+- Provider credential güvenliği, kota/bütçe onayı ve dış çağrı consent kapısı
+  eklendi.
+- Yerel model/bilgisayar kapasitesi yetersiz olduğunda neden açıklaması ve
+  kontrollü fallback eklendi.
+- Gereksiz sohbet geçmişini filtreleyen context budget yaklaşımı eklendi.
+- Python ve Node yardımcıları için lint, syntax, unit ve güvenlik kontrolleri
+  tanımlandı.
 
