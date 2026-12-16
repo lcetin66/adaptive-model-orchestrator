@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
@@ -57,8 +58,10 @@ def compose_task(task: str, context_files: Sequence[str]) -> str:
         return task
     return (
         "You are a delegated local coding agent. Follow the host-provided "
-        "project context and use workspace tools. Do not claim completion "
-        "without a real diff and the configured test.\n\n"
+        "project context and use workspace tools. For an existing-file change, "
+        "prefer apply_patch; for a new file, use write_file. Do not return a "
+        "plan-only answer. Use a tool call and run the configured test before "
+        "claiming completion.\n\n"
         f"{context}\n\n## Assigned task\n{task}"
     )
 
@@ -87,7 +90,7 @@ def tool_schema() -> list[dict[str, Any]]:
     return [
         {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 text file or a bounded line range inside the workspace.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "start_line": {"type": "integer", "minimum": 1}, "end_line": {"type": "integer", "minimum": 1}}, "required": ["path"]}}},
         {"type": "function", "function": {"name": "write_file", "description": "Write a UTF-8 text file inside the declared write scope.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
-        {"type": "function", "function": {"name": "apply_patch", "description": "Apply a unified git diff restricted to the declared write scope.", "parameters": {"type": "object", "properties": {"patch": {"type": "string"}}, "required": ["patch"]}}},
+        {"type": "function", "function": {"name": "apply_patch", "description": "Preferred for existing-file changes: apply one unified git diff restricted to the declared write scope.", "parameters": {"type": "object", "properties": {"patch": {"type": "string", "description": "Complete unified diff with --- a/ and +++ b/ paths."}}, "required": ["patch"], "additionalProperties": False}}},
         {"type": "function", "function": {"name": "run_test", "description": "Run the primary agent's preconfigured test command.", "parameters": {"type": "object", "properties": {}, "additionalProperties": False}}},
     ]
 
@@ -116,6 +119,25 @@ def patch_paths(patch: str) -> set[str]:
     if not paths:
         raise ValueError("patch has no repository file targets")
     return paths
+
+
+def extract_text_patch(text: str) -> str | None:
+    """Extract only a fenced or complete unified diff from model text."""
+    fenced = re.search(r"```(?:diff|patch)?\s*(--- a/.*?\n\+\+\+ b/.*?)(?:```|$)", text, re.DOTALL)
+    candidate = fenced.group(1) if fenced else text[text.find("--- a/"):] if "--- a/" in text else ""
+    if "+++ b/" not in candidate:
+        return None
+    return candidate.strip() + "\n"
+
+
+def model_limits(model: str, mode: str) -> tuple[int, float]:
+    """Choose conservative limits from observed model family, not parameter count."""
+    name = model.lower()
+    if "devstral" in name:
+        return (16384, 180.0 if mode == "workspace-agent" else 90.0)
+    if "coder" in name or "qwen" in name:
+        return (8192, 120.0 if mode == "workspace-agent" else 60.0)
+    return (8192, 90.0 if mode == "workspace-agent" else 45.0)
 
 
 class Workspace:
@@ -218,13 +240,17 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     if args.api_key_env and os.getenv(args.api_key_env):
         headers["Authorization"] = f"Bearer {os.environ[args.api_key_env]}"
     tools = tool_schema() if args.mode == "workspace-agent" else []
+    default_ctx, default_timeout = model_limits(args.model, args.mode)
+    num_ctx = args.num_ctx or default_ctx
+    timeout = args.timeout or default_timeout
     usage_total = {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}
     call_count = 0
+    tool_events: list[dict[str, str]] = []
     for _ in range(MAX_TOOL_ROUNDS):
         if protocol == "ollama":
             payload = {"model": args.model, "messages": messages, "stream": False, "keep_alive": args.keep_alive}
             if args.num_ctx:
-                payload["options"] = {"num_ctx": args.num_ctx}
+                payload["options"] = {"num_ctx": num_ctx}
             if tools:
                 payload["tools"] = tools
         else:
@@ -232,7 +258,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             if tools:
                 payload["tools"] = tools
                 payload["tool_choice"] = "auto"
-        response = request_json(endpoint, payload, headers, args.timeout)
+        response = request_json(endpoint, payload, headers, timeout)
         usage = extract_usage("ollama" if protocol == "ollama" else "openai-compatible", response)
         call_count += 1
         for field in usage_total:
@@ -242,6 +268,22 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         calls = message.get("tool_calls", [])
         if not calls:
             actual = changed_files(root) - baseline
+            if args.text_patch_fallback and args.mode == "workspace-agent":
+                patch = extract_text_patch(str(message.get("content", "")))
+                if patch:
+                    try:
+                        workspace.call("apply_patch", {"patch": patch})
+                        tool_events.append({"name": "text_patch_fallback", "status": "applied"})
+                        workspace.call("run_test", {})
+                    except (OSError, ValueError, subprocess.SubprocessError) as error:
+                        tool_events.append({"name": "text_patch_fallback", "status": "rejected"})
+                        result = {"status": "failed", "mode": args.mode, "patchMode": "text-patch-fallback", "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "risks": [str(error)], "toolCalls": tool_events, "nextStep": "review the rejected patch"}
+                        _record_usage(args, usage_total, call_count, tool_events)
+                        return result
+                    actual = changed_files(root) - baseline
+                    result = {"status": "completed", "mode": args.mode, "patchMode": "text-patch-fallback", "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "toolCalls": tool_events, "nextStep": "primary review"}
+                    _record_usage(args, usage_total, call_count, tool_events)
+                    return result
             test_error: str | None = None
             if actual and workspace.tested_files != actual and workspace.test_command:
                 try:
@@ -251,15 +293,15 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 except (OSError, ValueError, subprocess.SubprocessError) as error:
                     test_error = str(error)
             if actual and workspace.tested_files == actual:
-                result = {"status": "completed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "nextStep": "primary review"}
-                _record_usage(args, usage_total, call_count)
+                result = {"status": "completed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "toolCalls": tool_events, "nextStep": "primary review"}
+                _record_usage(args, usage_total, call_count, tool_events)
                 return result
             if actual:
-                result = {"status": "failed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": [], "risks": [test_error or "real diff exists without a passing post-change test"], "nextStep": "fix the implementation and rerun the configured test command"}
-                _record_usage(args, usage_total, call_count)
+                result = {"status": "failed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": [], "risks": [test_error or "real diff exists without a passing post-change test"], "toolCalls": tool_events, "nextStep": "fix the implementation and rerun the configured test command"}
+                _record_usage(args, usage_total, call_count, tool_events)
                 return result
-            result = {"status": "no-op", "mode": args.mode, "patchMode": "proposal", "proposal": message.get("content", ""), "changedFiles": [], "tests": [], "risks": ["no verified tool call or diff"], "nextStep": "primary review"}
-            _record_usage(args, usage_total, call_count)
+            result = {"status": "no-op", "mode": args.mode, "patchMode": "proposal", "proposal": message.get("content", ""), "changedFiles": [], "tests": [], "risks": ["no-tool-call-before-first-write"], "toolCalls": tool_events, "nextStep": "primary review"}
+            _record_usage(args, usage_total, call_count, tool_events)
             return result
         messages.append(dict(message))
         for call in calls:
@@ -269,8 +311,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             arguments = json.loads(raw_arguments) if isinstance(raw_arguments, str) else raw_arguments
             try:
                 output = workspace.call(str(name), arguments)
+                tool_events.append({"name": str(name), "status": "ok"})
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 output = f"tool error: {error}"
+                tool_events.append({"name": str(name), "status": "error"})
             if protocol == "ollama":
                 messages.append({"role": "tool", "content": output})
             else:
@@ -278,13 +322,13 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     raise RuntimeError("tool-call round limit exceeded")
 
 
-def _record_usage(args: argparse.Namespace, usage: dict[str, int], call_count: int) -> None:
+def _record_usage(args: argparse.Namespace, usage: dict[str, int], call_count: int, tool_events: list[dict[str, str]]) -> None:
     if not args.report_file:
         return
     provider = "ollama" if args.protocol in {"auto", "ollama"} else "openai-compatible-local"
     write_report(Path(args.report_file), {"provider": args.orchestrator_provider, "model": args.orchestrator_model}, {
         "provider": provider, "model": args.model, "role": args.role, "task": args.task_label,
-        "calls": call_count, **usage,
+        "calls": call_count, "toolCalls": tool_events, **usage,
         "estimatedCost": cost_for(usage, args.input_price_per_million, args.output_price_per_million),
     })
 
@@ -302,8 +346,8 @@ def main() -> int:
     parser.add_argument("--test-command", help="JSON array configured by the primary agent")
     parser.add_argument("--api-key-env")
     parser.add_argument("--allow-remote", action="store_true")
-    parser.add_argument("--timeout", type=float, default=30.0)
-    parser.add_argument("--num-ctx", type=int, default=8192, help="Ollama context limit; keep large local models from allocating their maximum context.")
+    parser.add_argument("--timeout", type=float, help="Override the model-family timeout.")
+    parser.add_argument("--num-ctx", type=int, help="Override the model-family Ollama context limit.")
     parser.add_argument("--keep-alive", default="10m", help="Ollama model keep-alive duration.")
     parser.add_argument("--report-file", help="append token and cost usage to a JSON task report")
     parser.add_argument("--role", default="delegated-agent")
@@ -312,10 +356,14 @@ def main() -> int:
     parser.add_argument("--orchestrator-model", default="unknown")
     parser.add_argument("--input-price-per-million", type=float)
     parser.add_argument("--output-price-per-million", type=float)
+    parser.add_argument("--text-patch-fallback", action="store_true", help="Opt-in: validate and apply a unified patch found in model text.")
     args = parser.parse_args()
     try:
         print(json.dumps(run(args), indent=2, sort_keys=True))
         return 0
+    except TimeoutError as error:
+        print(json.dumps({"status": "timeout", "reason": str(error), "changedFiles": [], "tests": []}))
+        return 1
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as error:
         print(json.dumps({"status": "failed", "reason": str(error), "changedFiles": [], "tests": []}))
         return 1

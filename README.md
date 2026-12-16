@@ -1,6 +1,6 @@
 # 🧠 Adaptive Model Orchestrator
 
-**Version: 1.1.1**
+**Version: 1.1.2**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -140,6 +140,14 @@ requires an explicit `--force-probe` to retest a rejected model.
 - Integrated repeated retry evidence with the agent-state fallback decision.
 - Added end-of-task token, provider-role, local-savings estimate, and cost
   reporting when provider usage and pricing are available.
+
+## v1.1.2 Changes
+
+- Detects a missing first tool call earlier instead of waiting for a long loop.
+- Makes the local execution contract explicitly require a write tool and test.
+- Records privacy-preserving tool-call summaries for local agents.
+- Chooses conservative context and timeout defaults by model family.
+- Adds an opt-in, scope-checked text-patch fallback with test verification.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and
