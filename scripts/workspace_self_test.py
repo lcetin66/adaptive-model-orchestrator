@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+# Copyright (c) 2026 LCetin
+# SPDX-License-Identifier: MIT
+
+"""Explicit, destructive-in-temp workspace capability verification."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+try:
+    from local_agent_runner import run
+except ModuleNotFoundError:
+    from scripts.local_agent_runner import run
+
+
+REQUIRED_TOOLS = {"read_file", "apply_patch", "run_test"}
+
+
+def self_test(endpoint: str, model: str, protocol: str, timeout: float) -> dict[str, Any]:
+    with tempfile.TemporaryDirectory(prefix="amo-workspace-self-test-") as directory:
+        root = Path(directory)
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        (root / "probe.txt").write_text("before\n", encoding="utf-8")
+        subprocess.run(["git", "add", "probe.txt"], cwd=root, check=True)
+        subprocess.run(["git", "-c", "user.name=AMO Self Test", "-c", "user.email=amo-self-test@localhost", "commit", "-qm", "baseline"], cwd=root, check=True)
+        args = SimpleNamespace(
+            endpoint=endpoint, protocol=protocol, model=model,
+            task="Read probe.txt, then use apply_patch to change it from before to after, then run_test. Do not use write_file and do not create other files.",
+            context_file=[], root=str(root), mode="workspace-agent", write_scope=["probe.txt"],
+            test_command=json.dumps(["python3", "-c", "from pathlib import Path; assert Path('probe.txt').read_text() == 'after\\n'"]),
+            api_key_env=None, allow_remote=False, timeout=timeout, num_ctx=None, keep_alive="1m",
+            report_file=None, role="workspace-self-test", task_label="workspace capability self-test",
+            orchestrator_provider="unknown", orchestrator_model="unknown",
+            input_price_per_million=None, output_price_per_million=None,
+            text_patch_fallback=False,
+        )
+        result = run(args)
+        events = {item.get("name") for item in result.get("toolCalls", []) if item.get("status") == "ok"}
+        verified = result.get("status") == "completed" and REQUIRED_TOOLS <= events
+        return {"status": "verified" if verified else "unverified", "workspaceAgentVerified": verified, "requiredTools": sorted(REQUIRED_TOOLS), "observedTools": sorted(events), "model": model, "provider": protocol, "runnerResult": result}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--endpoint", default="http://127.0.0.1:11434")
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--protocol", choices=("auto", "ollama", "openai-compatible"), default="auto")
+    parser.add_argument("--timeout", type=float, default=120.0)
+    args = parser.parse_args()
+    print(json.dumps(self_test(args.endpoint, args.model, args.protocol, args.timeout), indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

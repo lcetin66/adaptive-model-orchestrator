@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.1.3
+version: 1.1.4
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -131,6 +131,12 @@ In v1.1.3, JSON-like tool syntax returned as ordinary text is classified as
 `malformed-tool-call` and routed to fallback without executing anything.
 Timeouts are capped by model family even when a caller requests a larger value,
 and context input is bounded alongside the selected context window.
+
+In v1.1.4, timeout and connection failures also produce usage reports with an
+explicit failure status. Run `scripts/workspace_self_test.py` when a provider
+must be verified for real `read_file`, `apply_patch`, and `run_test` access.
+Capability listing alone never grants workspace-agent status; a failed
+self-test remains `workspaceAgentVerified: false`.
 
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.

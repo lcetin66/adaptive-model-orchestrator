@@ -41,6 +41,7 @@ HELPERS: Final = (
     "scripts/environment_inventory.py",
     "scripts/escalation_events.py",
     "scripts/usage_report.py",
+    "scripts/workspace_self_test.py",
 )
 
 

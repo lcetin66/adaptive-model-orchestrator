@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: MIT
 
 import tempfile
+import json
 import unittest
 from pathlib import Path
 
-from scripts.local_agent_runner import Workspace, compose_task, extract_text_patch, malformed_tool_call, model_limits, patch_paths, safe_path
+from scripts.local_agent_runner import Workspace, _record_usage, compose_task, extract_text_patch, malformed_tool_call, model_limits, patch_paths, safe_path
 
 
 class LocalAgentRunnerTests(unittest.TestCase):
@@ -67,6 +68,20 @@ class LocalAgentRunnerTests(unittest.TestCase):
             task = compose_task("change one file", [str(context)])
             self.assertIn("prefer apply_patch", task)
             self.assertIn("run the configured test", task)
+
+    def test_timeout_usage_report_is_written_with_unknown_usage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "report.json"
+            args = type("Args", (), {
+                "report_file": str(path), "orchestrator_provider": "openai", "orchestrator_model": "primary",
+                "protocol": "ollama", "model": "devstral", "role": "coding", "task_label": "timeout",
+                "input_price_per_million": 0.0, "output_price_per_million": 0.0,
+            })()
+            _record_usage(args, {"inputTokens": None, "outputTokens": None, "totalTokens": None}, 0, [], "timeout", "socket timeout")
+            report = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(report["agents"][0]["status"], "timeout")
+            self.assertEqual(report["agents"][0]["error"], "socket timeout")
+            self.assertIsNone(report["totals"]["estimatedCost"])
 
 
 if __name__ == "__main__":

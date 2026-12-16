@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Deutsch
 
-**Version: 1.1.3**
+**Version: 1.1.4**
 
 AMO ist ein provider-neutrales Skill-Paket, das je nach Aufgabenphase,
 Kontextkapazität, Qualitätsbedarf, Kosten und verfügbaren Werkzeugen das
@@ -43,6 +43,15 @@ v1.1-Regeln für Routing und Verifikation.
 - Angeforderte Timeouts werden durch konservative Modellgrenzen beschränkt.
 - Der Context wird an das gewählte Modellfenster angepasst.
 - Regressionstests für falsche Tool-Aufrufe und Modellgrenzen wurden ergänzt.
+
+## Änderungen in v1.1.4
+
+- Nutzungsberichte werden auch bei Timeout-, Verbindungs- und Antwortfehlern
+  geschrieben.
+- Ein temporärer Workspace-Selbsttest für `read_file`, `apply_patch` und
+  `run_test` wurde ergänzt.
+- `workspaceAgentVerified` bleibt falsch, bis alle erforderlichen Tools geprüft
+  wurden.
 
 - Execution Contract und Verifikation des echten Git-Diffs
 - Plan-only-Ergebnisse werden als `no-op` statt als Erfolg behandelt

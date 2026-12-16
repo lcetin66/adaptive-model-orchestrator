@@ -270,7 +270,16 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             if tools:
                 payload["tools"] = tools
                 payload["tool_choice"] = "auto"
-        response = request_json(endpoint, payload, headers, timeout)
+        try:
+            response = request_json(endpoint, payload, headers, timeout)
+        except TimeoutError as error:
+            usage_unknown = {"inputTokens": None, "outputTokens": None, "totalTokens": None}
+            _record_usage(args, usage_unknown, call_count, tool_events, "timeout", str(error))
+            return {"status": "timeout", "mode": args.mode, "model": args.model, "failureClass": "timeout", "reason": str(error), "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "toolCalls": tool_events}
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            usage_unknown = {"inputTokens": None, "outputTokens": None, "totalTokens": None}
+            _record_usage(args, usage_unknown, call_count, tool_events, "failed", str(error))
+            return {"status": "failed", "mode": args.mode, "model": args.model, "failureClass": "connection-or-response-error", "reason": str(error), "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "toolCalls": tool_events}
         usage = extract_usage("ollama" if protocol == "ollama" else "openai-compatible", response)
         call_count += 1
         for field in usage_total:
@@ -336,16 +345,17 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 messages.append({"role": "tool", "content": output})
             else:
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
-    raise RuntimeError("tool-call round limit exceeded")
+    _record_usage(args, usage_total, call_count, tool_events, "failed", "tool-call-round-limit")
+    return {"status": "failed", "mode": args.mode, "model": args.model, "failureClass": "tool-call-round-limit", "reason": "tool-call round limit exceeded", "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "toolCalls": tool_events, "nextStep": "fallback or retry with a smaller task"}
 
 
-def _record_usage(args: argparse.Namespace, usage: dict[str, int], call_count: int, tool_events: list[dict[str, str]]) -> None:
+def _record_usage(args: argparse.Namespace, usage: dict[str, int | None], call_count: int, tool_events: list[dict[str, str]], status: str = "completed", error: str | None = None) -> None:
     if not args.report_file:
         return
     provider = "ollama" if args.protocol in {"auto", "ollama"} else "openai-compatible-local"
     write_report(Path(args.report_file), {"provider": args.orchestrator_provider, "model": args.orchestrator_model}, {
         "provider": provider, "model": args.model, "role": args.role, "task": args.task_label,
-        "calls": call_count, "toolCalls": tool_events, **usage,
+        "calls": call_count, "status": status, "error": error, "toolCalls": tool_events, **usage,
         "estimatedCost": cost_for(usage, args.input_price_per_million, args.output_price_per_million),
     })
 
