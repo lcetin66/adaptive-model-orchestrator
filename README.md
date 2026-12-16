@@ -1,4 +1,4 @@
-# 🧠 Adaptive Model Orchestrator
+# 🧠 AMO - Adaptive Model Orchestrator
 
 **Version: 1.1.1**
 
