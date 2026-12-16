@@ -49,6 +49,9 @@ adapter’ı üzerinden kullanılır.
   kapasite tetikleyicileri kaydedilir.
 - Retry ve fallback kurallarını ölçmek için özet rapor eklendi.
 - Prompt, dosya içeriği veya API anahtarı loglanmaz.
+- Görev sonunda sağlayıcı, model, rol ve input/output/toplam token raporu
+  üretilebilir; fiyat ve kullanım verisi yoksa maliyet `unknown` kalır.
+- Yerel token tasarrufu karşı-olgusal bir tahmin olarak açıkça işaretlenir.
 
 ## Dil dosyaları
 

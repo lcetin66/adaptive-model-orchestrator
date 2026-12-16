@@ -27,6 +27,11 @@ from typing import Any, Final
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
+try:
+    from usage_report import cost_for, extract_usage, write_report
+except ModuleNotFoundError:
+    from scripts.usage_report import cost_for, extract_usage, write_report
+
 MAX_BODY_BYTES: Final = 2 * 1024 * 1024
 MAX_FILE_BYTES: Final = 512 * 1024
 MAX_TOOL_ROUNDS: Final = 8
@@ -114,10 +119,11 @@ def patch_paths(patch: str) -> set[str]:
 
 
 class Workspace:
-    def __init__(self, root: Path, scope: set[str], test_command: list[str] | None) -> None:
+    def __init__(self, root: Path, scope: set[str], test_command: list[str] | None, baseline: set[str] | None = None) -> None:
         self.root = root.resolve()
         self.scope = scope
         self.test_command = test_command
+        self.baseline = baseline or set()
         self.tested_files: set[str] | None = None
 
     def call(self, name: str, args: Mapping[str, Any]) -> str:
@@ -160,7 +166,7 @@ class Workspace:
             output = (result.stdout + result.stderr)[-4000:]
             if result.returncode:
                 raise ValueError(f"test failed ({result.returncode}): {output}")
-            self.tested_files = changed_files(self.root)
+            self.tested_files = changed_files(self.root) - self.baseline
             return output or "test passed"
         raise ValueError(f"unknown tool: {name}")
 
@@ -197,8 +203,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     command = json.loads(args.test_command) if args.test_command else None
     if command is not None and (not isinstance(command, list) or not all(isinstance(item, str) for item in command)):
         raise ValueError("test-command must be a JSON string array")
-    workspace = Workspace(root, scope, command)
     baseline = changed_files(root)
+    workspace = Workspace(root, scope, command, baseline)
     protocol = args.protocol
     if protocol == "auto":
         protocol = "ollama" if "/api" in args.endpoint else "openai-compatible"
@@ -212,6 +218,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     if args.api_key_env and os.getenv(args.api_key_env):
         headers["Authorization"] = f"Bearer {os.environ[args.api_key_env]}"
     tools = tool_schema() if args.mode == "workspace-agent" else []
+    usage_total = {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}
+    call_count = 0
     for _ in range(MAX_TOOL_ROUNDS):
         if protocol == "ollama":
             payload = {"model": args.model, "messages": messages, "stream": False, "keep_alive": args.keep_alive}
@@ -225,15 +233,34 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 payload["tools"] = tools
                 payload["tool_choice"] = "auto"
         response = request_json(endpoint, payload, headers, args.timeout)
+        usage = extract_usage("ollama" if protocol == "ollama" else "openai-compatible", response)
+        call_count += 1
+        for field in usage_total:
+            if usage[field] is not None:
+                usage_total[field] += int(usage[field])
         message = extract_message(protocol, response)
         calls = message.get("tool_calls", [])
         if not calls:
             actual = changed_files(root) - baseline
+            test_error: str | None = None
+            if actual and workspace.tested_files != actual and workspace.test_command:
+                try:
+                    # The primary runner owns the final test gate even when the
+                    # model forgets to call run_test itself.
+                    workspace.call("run_test", {})
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    test_error = str(error)
             if actual and workspace.tested_files == actual:
-                return {"status": "completed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "nextStep": "primary review"}
+                result = {"status": "completed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "nextStep": "primary review"}
+                _record_usage(args, usage_total, call_count)
+                return result
             if actual:
-                return {"status": "failed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": [], "risks": ["real diff exists without a passing post-change test"], "nextStep": "run the configured test command"}
-            return {"status": "no-op", "mode": args.mode, "patchMode": "proposal", "proposal": message.get("content", ""), "changedFiles": [], "tests": [], "risks": ["no verified tool call or diff"], "nextStep": "primary review"}
+                result = {"status": "failed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": [], "risks": [test_error or "real diff exists without a passing post-change test"], "nextStep": "fix the implementation and rerun the configured test command"}
+                _record_usage(args, usage_total, call_count)
+                return result
+            result = {"status": "no-op", "mode": args.mode, "patchMode": "proposal", "proposal": message.get("content", ""), "changedFiles": [], "tests": [], "risks": ["no verified tool call or diff"], "nextStep": "primary review"}
+            _record_usage(args, usage_total, call_count)
+            return result
         messages.append(dict(message))
         for call in calls:
             function = call.get("function", {})
@@ -249,6 +276,17 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             else:
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
     raise RuntimeError("tool-call round limit exceeded")
+
+
+def _record_usage(args: argparse.Namespace, usage: dict[str, int], call_count: int) -> None:
+    if not args.report_file:
+        return
+    provider = "ollama" if args.protocol in {"auto", "ollama"} else "openai-compatible-local"
+    write_report(Path(args.report_file), {"provider": args.orchestrator_provider, "model": args.orchestrator_model}, {
+        "provider": provider, "model": args.model, "role": args.role, "task": args.task_label,
+        "calls": call_count, **usage,
+        "estimatedCost": cost_for(usage, args.input_price_per_million, args.output_price_per_million),
+    })
 
 
 def main() -> int:
@@ -267,6 +305,13 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--num-ctx", type=int, default=8192, help="Ollama context limit; keep large local models from allocating their maximum context.")
     parser.add_argument("--keep-alive", default="10m", help="Ollama model keep-alive duration.")
+    parser.add_argument("--report-file", help="append token and cost usage to a JSON task report")
+    parser.add_argument("--role", default="delegated-agent")
+    parser.add_argument("--task-label", default="delegated task")
+    parser.add_argument("--orchestrator-provider", default="unknown")
+    parser.add_argument("--orchestrator-model", default="unknown")
+    parser.add_argument("--input-price-per-million", type=float)
+    parser.add_argument("--output-price-per-million", type=float)
     args = parser.parse_args()
     try:
         print(json.dumps(run(args), indent=2, sort_keys=True))

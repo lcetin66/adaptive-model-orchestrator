@@ -112,6 +112,12 @@ memory-fit reporting, terminal-state thread closure, and an OpenRouter quota
 probe. Missing credentials or provider-admin access produce an explicit
 `unknown` result and never trigger a billable call automatically.
 
+Runners can also write a privacy-preserving task report with
+`--report-file`. It records the orchestrator, delegated provider/model/role,
+input/output/total tokens, and known cost totals without storing prompts,
+responses, or credentials. Local-token savings are reported as an estimate,
+because the cloud counterfactual cannot be observed.
+
 `provider_runner.py` normalizes native Ollama, OpenAI-compatible local servers,
 Anthropic, and Gemini tool calls into the same AMO workspace contract. Copilot
 uses the same contract through a host adapter because Copilot CLI and IDE
@@ -132,6 +138,8 @@ requires an explicit `--force-probe` to retest a rejected model.
 - Added escalation summaries so retry and fallback rules can be measured over
   time.
 - Integrated repeated retry evidence with the agent-state fallback decision.
+- Added end-of-task token, provider-role, local-savings estimate, and cost
+  reporting when provider usage and pricing are available.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and

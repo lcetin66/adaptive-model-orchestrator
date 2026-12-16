@@ -24,6 +24,9 @@ v1.1-Regeln für Routing und Verifikation.
 - Erfassung von Retries, Timeouts, Scope-Verletzungen, fehlerhaften Ausgaben,
   Quoten- und Kapazitätsgrenzen.
 - Keine Prompts, Dateiinhalte oder Zugangsdaten in den Logs.
+- Aufgabenberichte können Anbieter, Modell, Rolle sowie Eingabe-, Ausgabe- und
+  Gesamttoken erfassen; Kosten bleiben ohne Preise oder Nutzungsdaten `unknown`.
+- Lokale Token-Einsparungen werden ausdrücklich als Schätzung gekennzeichnet.
 
 - Execution Contract und Verifikation des echten Git-Diffs
 - Plan-only-Ergebnisse werden als `no-op` statt als Erfolg behandelt

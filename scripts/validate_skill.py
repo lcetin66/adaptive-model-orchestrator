@@ -40,6 +40,7 @@ HELPERS: Final = (
     "scripts/model_health.py",
     "scripts/environment_inventory.py",
     "scripts/escalation_events.py",
+    "scripts/usage_report.py",
 )
 
 

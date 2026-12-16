@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -15,9 +16,11 @@ from urllib.parse import urlparse
 try:
     from local_agent_runner import MAX_TOOL_ROUNDS, Workspace, local_endpoint, request_json, tool_schema, changed_files
     from provider_adapters import adapter
+    from usage_report import cost_for, extract_usage, write_report
 except ModuleNotFoundError:
     from scripts.local_agent_runner import MAX_TOOL_ROUNDS, Workspace, local_endpoint, request_json, tool_schema, changed_files
     from scripts.provider_adapters import adapter
+    from scripts.usage_report import cost_for, extract_usage, write_report
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -37,26 +40,45 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     command = json.loads(args.test_command) if args.test_command else None
     if command is not None and (not isinstance(command, list) or not all(isinstance(item, str) for item in command)):
         raise ValueError("test-command must be a JSON string array")
-    workspace = Workspace(root, scope, command)
     baseline = changed_files(root)
+    workspace = Workspace(root, scope, command, baseline)
     messages: list[dict[str, Any]] = [{"role": "user", "content": args.task}]
     key = None
     if args.api_key_env:
         import os
         key = os.getenv(args.api_key_env)
     endpoint = selected.endpoint(args.endpoint, args.model)
+    usage_total = {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}
+    call_count = 0
     for _ in range(MAX_TOOL_ROUNDS):
         response = request_json(endpoint, selected.payload(args.model, messages, tool_schema() if args.mode == "workspace-agent" else []), selected.headers(key), args.timeout)
+        usage = extract_usage(args.provider, response)
+        call_count += 1
+        for field in usage_total:
+            if usage[field] is not None:
+                usage_total[field] += int(usage[field])
         parsed = selected.parse(dict(response))
         if not parsed.calls:
             actual = changed_files(root) - baseline
+            test_error: str | None = None
+            if actual and workspace.tested_files != actual and workspace.test_command:
+                try:
+                    workspace.call("run_test", {})
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    test_error = str(error)
             if actual and workspace.tested_files == actual:
-                return {"status": "completed", "provider": args.provider, "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "nextStep": "primary review"}
+                result = {"status": "completed", "provider": args.provider, "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "nextStep": "primary review"}
+                _record_usage(args, usage_total, call_count)
+                return result
             if actual:
-                return {"status": "failed", "provider": args.provider, "changedFiles": sorted(actual), "tests": [], "risks": ["real diff exists without a passing post-change test"], "nextStep": "run the configured test command"}
+                result = {"status": "failed", "provider": args.provider, "changedFiles": sorted(actual), "tests": [], "risks": [test_error or "real diff exists without a passing post-change test"], "nextStep": "fix the implementation and rerun the configured test command"}
+                _record_usage(args, usage_total, call_count)
+                return result
             proposal_text = parsed.text
             reason = "model-returned-tool-proposal-as-text" if any(token in proposal_text for token in ("write_file", "run_test", "apply_patch", '"name"')) else "no-tool-call"
-            return {"status": "no-op", "provider": args.provider, "patchMode": "proposal", "proposal": proposal_text, "changedFiles": [], "tests": [], "risks": [reason]}
+            result = {"status": "no-op", "provider": args.provider, "patchMode": "proposal", "proposal": proposal_text, "changedFiles": [], "tests": [], "risks": [reason]}
+            _record_usage(args, usage_total, call_count)
+            return result
         messages.append({"role": "assistant", "content": parsed.text, "tool_calls": [{"id": call.call_id, "name": call.name, "arguments": call.arguments} for call in parsed.calls]})
         for call in parsed.calls:
             try:
@@ -65,6 +87,17 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 output = f"tool error: {error}"
             selected.tool_result(messages, call, output)
     raise RuntimeError("tool-call round limit exceeded")
+
+
+def _record_usage(args: argparse.Namespace, usage: dict[str, int], call_count: int) -> None:
+    if not args.report_file:
+        return
+    provider = "openai-compatible-local" if local_endpoint(args.endpoint) else args.provider
+    write_report(Path(args.report_file), {"provider": args.orchestrator_provider, "model": args.orchestrator_model}, {
+        "provider": provider, "model": args.model, "role": args.role, "task": args.task_label,
+        "calls": call_count, **usage,
+        "estimatedCost": cost_for(usage, args.input_price_per_million, args.output_price_per_million),
+    })
 
 
 def main() -> int:
@@ -82,6 +115,13 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=30.0)
     parser.add_argument("--health-file", default=".amo/model-health.json", help="JSON model health registry")
     parser.add_argument("--force-probe", action="store_true", help="ignore proposal-only health and run a new probe")
+    parser.add_argument("--report-file", help="append token and cost usage to a JSON task report")
+    parser.add_argument("--role", default="delegated-agent")
+    parser.add_argument("--task-label", default="delegated task")
+    parser.add_argument("--orchestrator-provider", default="unknown")
+    parser.add_argument("--orchestrator-model", default="unknown")
+    parser.add_argument("--input-price-per-million", type=float)
+    parser.add_argument("--output-price-per-million", type=float)
     args = parser.parse_args()
     try:
         result = run(args)

@@ -51,7 +51,12 @@ class OpenAICompatibleAdapter(Adapter):
     name = "openai-compatible"
 
     def endpoint(self, base_url: str, model: str) -> str:
-        return base_url.rstrip("/") if base_url.endswith("/chat/completions") else base_url.rstrip("/") + "/v1/chat/completions"
+        base = base_url.rstrip("/")
+        if base.endswith("/chat/completions"):
+            return base
+        if base.endswith("/v1"):
+            return base + "/chat/completions"
+        return base + "/v1/chat/completions"
 
     def payload(self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
         normalized = []

@@ -120,6 +120,13 @@ LM Studio, vLLM, LocalAI, and similar servers. Keep `proposal` as the default;
 enable `workspace-agent` only with an explicit root, write scope, and primary
 test command.
 
+At task end, generate a small usage report when the host exposes provider
+usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.
+The report groups every delegated model by provider and role, records input,
+output, and total tokens, and calculates cost only when both token usage and
+configured per-million-token prices are known. Local token savings are marked
+as an estimate: AMO cannot observe the counterfactual cloud request.
+
 ## 6. Control tokens and cost
 
 - Narrow large files to relevant sections before sending them to a model.
