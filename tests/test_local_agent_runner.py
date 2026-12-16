@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.local_agent_runner import Workspace, compose_task, extract_text_patch, model_limits, patch_paths, safe_path
+from scripts.local_agent_runner import Workspace, compose_task, extract_text_patch, malformed_tool_call, model_limits, patch_paths, safe_path
 
 
 class LocalAgentRunnerTests(unittest.TestCase):
@@ -53,8 +53,12 @@ class LocalAgentRunnerTests(unittest.TestCase):
         self.assertIsNone(extract_text_patch("Here is a plan without a patch."))
 
     def test_model_limits_adapt_to_coding_model(self):
-        self.assertEqual(model_limits("devstral-small-2:latest", "workspace-agent"), (16384, 180.0))
-        self.assertEqual(model_limits("qwen2.5-coder:3b", "proposal"), (8192, 60.0))
+        self.assertEqual(model_limits("devstral-small-2:latest", "workspace-agent"), (12288, 120.0))
+        self.assertEqual(model_limits("qwen2.5-coder:3b", "proposal"), (6144, 45.0))
+
+    def test_json_like_tool_text_is_malformed(self):
+        self.assertTrue(malformed_tool_call('{"name":"apply_patch","arguments":{"patch":"..."}}'))
+        self.assertFalse(malformed_tool_call("I will edit the file with a normal explanation."))
 
     def test_composed_context_requires_tool_and_test(self):
         with tempfile.TemporaryDirectory() as directory:

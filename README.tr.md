@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.2**
+**Sürüm: 1.1.3**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -61,6 +61,14 @@ adapter’ı üzerinden kullanılır.
 - Context ve timeout varsayılanları model ailesine göre seçilir.
 - Metin patch fallback’i yalnızca açıkça etkinleştirilirse, scope ve test
   doğrulamasıyla uygulanır.
+
+## v1.1.3 değişiklikleri
+
+- JSON-benzeri sahte tool-call çıktıları `malformed-tool-call` olarak erken
+  algılanır ve hiçbir tool çalıştırılmadan fallback’e gönderilir.
+- Kullanıcının verdiği timeout, model ailesinin güvenli üst sınırıyla kısıtlanır.
+- Context girdisi seçilen model context penceresine göre sınırlandırılır.
+- Sahte tool-call ve model limitleri için regresyon testleri eklendi.
 
 ## Dil dosyaları
 

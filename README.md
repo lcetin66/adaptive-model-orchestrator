@@ -1,6 +1,6 @@
 # 🧠 AMO - Adaptive Model Orchestrator
 
-**Version: 1.1.2**
+**Version: 1.1.3**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -148,6 +148,15 @@ requires an explicit `--force-probe` to retest a rejected model.
 - Records privacy-preserving tool-call summaries for local agents.
 - Chooses conservative context and timeout defaults by model family.
 - Adds an opt-in, scope-checked text-patch fallback with test verification.
+
+## v1.1.3 Changes
+
+- Classifies JSON-like fake tool calls as `malformed-tool-call` before any tool
+  execution and routes them to fallback.
+- Caps caller-provided timeouts by conservative model-family limits.
+- Couples context input bounds to the selected model context window.
+- Adds regression coverage for malformed tool-call detection and the tightened
+  limits.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and
