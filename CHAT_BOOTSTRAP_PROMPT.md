@@ -66,6 +66,10 @@ You are working on the **AMO — Adaptive Model Orchestrator** project.
 - Preserve handoff notes when changing models or agents.
 - Keep provider-specific model aliases separate from general routing policy.
 - The project orchestrates models; it does not train a new model.
+- For customer-project delegation, use the relevant context bundle with
+  `scripts/local_agent_runner.py --context-file ...`; a project path in a
+  prompt never grants filesystem access. Require the workspace-agent mode,
+  explicit root/write scope, and the project test command for coding work.
 
 ## Response format for the first message
 

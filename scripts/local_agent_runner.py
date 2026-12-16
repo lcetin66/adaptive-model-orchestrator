@@ -37,6 +37,27 @@ def local_endpoint(url: str) -> bool:
     return host in {"localhost", "127.0.0.1", "::1"}
 
 
+def load_context_files(paths: Sequence[str]) -> str:
+    """Load explicit host context and make it visible to the local model."""
+    sections: list[str] = []
+    for raw_path in paths:
+        path = Path(raw_path).expanduser().resolve()
+        sections.append(f"## Context file: {path}\n{path.read_text(encoding='utf-8')}")
+    return "\n\n".join(sections)
+
+
+def compose_task(task: str, context_files: Sequence[str]) -> str:
+    context = load_context_files(context_files)
+    if not context:
+        return task
+    return (
+        "You are a delegated local coding agent. Follow the host-provided "
+        "project context and use workspace tools. Do not claim completion "
+        "without a real diff and the configured test.\n\n"
+        f"{context}\n\n## Assigned task\n{task}"
+    )
+
+
 def safe_path(root: Path, value: str) -> Path:
     candidate = (root / value).resolve()
     try:
@@ -59,7 +80,7 @@ def allowed_path(root: Path, value: str, scope: set[str]) -> Path:
 
 def tool_schema() -> list[dict[str, Any]]:
     return [
-        {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 text file inside the workspace.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}}},
+        {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 text file or a bounded line range inside the workspace.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "start_line": {"type": "integer", "minimum": 1}, "end_line": {"type": "integer", "minimum": 1}}, "required": ["path"]}}},
         {"type": "function", "function": {"name": "write_file", "description": "Write a UTF-8 text file inside the declared write scope.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
         {"type": "function", "function": {"name": "apply_patch", "description": "Apply a unified git diff restricted to the declared write scope.", "parameters": {"type": "object", "properties": {"patch": {"type": "string"}}, "required": ["patch"]}}},
         {"type": "function", "function": {"name": "run_test", "description": "Run the primary agent's preconfigured test command.", "parameters": {"type": "object", "properties": {}, "additionalProperties": False}}},
@@ -105,7 +126,15 @@ class Workspace:
             data = path.read_bytes()
             if len(data) > MAX_FILE_BYTES:
                 raise ValueError("file exceeds the 512 KiB safety limit")
-            return data.decode("utf-8")
+            text = data.decode("utf-8")
+            start_line = args.get("start_line")
+            end_line = args.get("end_line")
+            if start_line is None and end_line is None:
+                return text
+            start = max(1, int(start_line or 1))
+            end = max(start, int(end_line or start + 199))
+            lines = text.splitlines()
+            return "\n".join(f"{index}: {lines[index - 1]}" for index in range(start, min(end, len(lines)) + 1))
         if name == "write_file":
             path = allowed_path(self.root, str(args.get("path", "")), self.scope)
             content = str(args.get("content", ""))
@@ -178,14 +207,16 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         endpoint += "/api/chat"
     if protocol == "openai-compatible" and not endpoint.endswith("/chat/completions"):
         endpoint += "/v1/chat/completions"
-    messages: list[dict[str, Any]] = [{"role": "user", "content": args.task}]
+    messages: list[dict[str, Any]] = [{"role": "user", "content": compose_task(args.task, args.context_file)}]
     headers = {}
     if args.api_key_env and os.getenv(args.api_key_env):
         headers["Authorization"] = f"Bearer {os.environ[args.api_key_env]}"
     tools = tool_schema() if args.mode == "workspace-agent" else []
     for _ in range(MAX_TOOL_ROUNDS):
         if protocol == "ollama":
-            payload = {"model": args.model, "messages": messages, "stream": False}
+            payload = {"model": args.model, "messages": messages, "stream": False, "keep_alive": args.keep_alive}
+            if args.num_ctx:
+                payload["options"] = {"num_ctx": args.num_ctx}
             if tools:
                 payload["tools"] = tools
         else:
@@ -226,6 +257,7 @@ def main() -> int:
     parser.add_argument("--protocol", choices=("auto", "ollama", "openai-compatible"), default="auto")
     parser.add_argument("--model", required=True)
     parser.add_argument("--task", required=True)
+    parser.add_argument("--context-file", action="append", default=[], help="Explicit host context file to prepend to the task.")
     parser.add_argument("--root", default=".")
     parser.add_argument("--mode", choices=("proposal", "workspace-agent"), default="proposal")
     parser.add_argument("--write-scope", action="append", default=[])
@@ -233,6 +265,8 @@ def main() -> int:
     parser.add_argument("--api-key-env")
     parser.add_argument("--allow-remote", action="store_true")
     parser.add_argument("--timeout", type=float, default=30.0)
+    parser.add_argument("--num-ctx", type=int, default=8192, help="Ollama context limit; keep large local models from allocating their maximum context.")
+    parser.add_argument("--keep-alive", default="10m", help="Ollama model keep-alive duration.")
     args = parser.parse_args()
     try:
         print(json.dumps(run(args), indent=2, sort_keys=True))
