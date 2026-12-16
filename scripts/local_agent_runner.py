@@ -36,6 +36,7 @@ except ModuleNotFoundError:
 MAX_BODY_BYTES: Final = 2 * 1024 * 1024
 MAX_FILE_BYTES: Final = 512 * 1024
 MAX_TOOL_ROUNDS: Final = 8
+MAX_CONTEXT_BYTES: Final = 64 * 1024
 
 
 def local_endpoint(url: str) -> bool:
@@ -43,17 +44,22 @@ def local_endpoint(url: str) -> bool:
     return host in {"localhost", "127.0.0.1", "::1"}
 
 
-def load_context_files(paths: Sequence[str]) -> str:
+def load_context_files(paths: Sequence[str], max_bytes: int = MAX_CONTEXT_BYTES) -> str:
     """Load explicit host context and make it visible to the local model."""
     sections: list[str] = []
     for raw_path in paths:
         path = Path(raw_path).expanduser().resolve()
-        sections.append(f"## Context file: {path}\n{path.read_text(encoding='utf-8')}")
-    return "\n\n".join(sections)
+        text = path.read_text(encoding="utf-8")
+        sections.append(f"## Context file: {path}\n{text}")
+        if sum(len(section.encode("utf-8")) for section in sections) >= max_bytes:
+            break
+    result = "\n\n".join(sections)
+    encoded = result.encode("utf-8")
+    return encoded[:max_bytes].decode("utf-8", errors="ignore")
 
 
-def compose_task(task: str, context_files: Sequence[str]) -> str:
-    context = load_context_files(context_files)
+def compose_task(task: str, context_files: Sequence[str], max_context_bytes: int = MAX_CONTEXT_BYTES) -> str:
+    context = load_context_files(context_files, max_context_bytes)
     if not context:
         return task
     return (
@@ -134,10 +140,15 @@ def model_limits(model: str, mode: str) -> tuple[int, float]:
     """Choose conservative limits from observed model family, not parameter count."""
     name = model.lower()
     if "devstral" in name:
-        return (16384, 180.0 if mode == "workspace-agent" else 90.0)
+        return (12288, 120.0 if mode == "workspace-agent" else 75.0)
     if "coder" in name or "qwen" in name:
-        return (8192, 120.0 if mode == "workspace-agent" else 60.0)
-    return (8192, 90.0 if mode == "workspace-agent" else 45.0)
+        return (6144, 90.0 if mode == "workspace-agent" else 45.0)
+    return (6144, 60.0 if mode == "workspace-agent" else 30.0)
+
+
+def malformed_tool_call(text: str) -> bool:
+    """Detect JSON-like tool syntax returned as text instead of a real call."""
+    return bool(re.search(r"(?:tool_calls?|function_call|\"name\"\s*:\s*\"(?:read_file|write_file|apply_patch|run_test)\")", text, re.IGNORECASE))
 
 
 class Workspace:
@@ -235,21 +246,22 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         endpoint += "/api/chat"
     if protocol == "openai-compatible" and not endpoint.endswith("/chat/completions"):
         endpoint += "/v1/chat/completions"
-    messages: list[dict[str, Any]] = [{"role": "user", "content": compose_task(args.task, args.context_file)}]
+    default_ctx, default_timeout = model_limits(args.model, args.mode)
+    num_ctx = args.num_ctx or default_ctx
+    timeout = min(args.timeout or default_timeout, default_timeout)
+    context_budget = min(MAX_CONTEXT_BYTES, max(16 * 1024, num_ctx * 4))
+    messages: list[dict[str, Any]] = [{"role": "user", "content": compose_task(args.task, args.context_file, context_budget)}]
     headers = {}
     if args.api_key_env and os.getenv(args.api_key_env):
         headers["Authorization"] = f"Bearer {os.environ[args.api_key_env]}"
     tools = tool_schema() if args.mode == "workspace-agent" else []
-    default_ctx, default_timeout = model_limits(args.model, args.mode)
-    num_ctx = args.num_ctx or default_ctx
-    timeout = args.timeout or default_timeout
     usage_total = {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}
     call_count = 0
     tool_events: list[dict[str, str]] = []
     for _ in range(MAX_TOOL_ROUNDS):
         if protocol == "ollama":
             payload = {"model": args.model, "messages": messages, "stream": False, "keep_alive": args.keep_alive}
-            if args.num_ctx:
+            if num_ctx:
                 payload["options"] = {"num_ctx": num_ctx}
             if tools:
                 payload["tools"] = tools
@@ -268,6 +280,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         calls = message.get("tool_calls", [])
         if not calls:
             actual = changed_files(root) - baseline
+            text = str(message.get("content", ""))
+            if malformed_tool_call(text):
+                result = {"status": "failed", "mode": args.mode, "patchMode": "proposal", "failureClass": "malformed-tool-call", "proposal": text, "changedFiles": [], "tests": [], "risks": ["model emitted JSON-like tool syntax as text; no tool was executed"], "toolCalls": tool_events, "nextStep": "fallback to a verified agent"}
+                _record_usage(args, usage_total, call_count, tool_events)
+                return result
             if args.text_patch_fallback and args.mode == "workspace-agent":
                 patch = extract_text_patch(str(message.get("content", "")))
                 if patch:
@@ -300,7 +317,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 result = {"status": "failed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": [], "risks": [test_error or "real diff exists without a passing post-change test"], "toolCalls": tool_events, "nextStep": "fix the implementation and rerun the configured test command"}
                 _record_usage(args, usage_total, call_count, tool_events)
                 return result
-            result = {"status": "no-op", "mode": args.mode, "patchMode": "proposal", "proposal": message.get("content", ""), "changedFiles": [], "tests": [], "risks": ["no-tool-call-before-first-write"], "toolCalls": tool_events, "nextStep": "primary review"}
+            result = {"status": "no-op", "mode": args.mode, "patchMode": "proposal", "proposal": text, "changedFiles": [], "tests": [], "risks": ["no-tool-call-before-first-write"], "toolCalls": tool_events, "nextStep": "primary review"}
             _record_usage(args, usage_total, call_count, tool_events)
             return result
         messages.append(dict(message))
