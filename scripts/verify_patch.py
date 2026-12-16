@@ -106,6 +106,11 @@ def main() -> int:
         type=Path,
         help="file containing git status --short output captured before the task",
     )
+    parser.add_argument("--event-file", type=Path)
+    parser.add_argument("--task-id", default="unknown")
+    parser.add_argument("--from-model", default="unknown")
+    parser.add_argument("--to-model", default="unknown")
+    parser.add_argument("--provider", default="unknown")
     args = parser.parse_args()
 
     contract, errors = load_contract(args.contract)
@@ -147,6 +152,15 @@ def main() -> int:
         errors.append("no-op cannot report observable changed files")
 
     if errors:
+        if args.event_file:
+            trigger = "scope-violation" if any("scope" in error for error in errors) else "malformed-output"
+            try:
+                from escalation_events import record
+                record(args.event_file, task_id=args.task_id, from_model=args.from_model,
+                       to_model=args.to_model, provider=args.provider, trigger=trigger,
+                       decision="fallback")
+            except (OSError, ValueError, TypeError):
+                pass
         print("FAIL")
         print("\n".join(f"- {error}" for error in errors))
         return 1

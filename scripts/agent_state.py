@@ -9,10 +9,29 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any, Final, TextIO
 
 VALID_STATUSES: Final = {"completed", "no-op", "failed", "timeout", "unavailable"}
 MAX_INPUT_BYTES: Final = 1_048_576
+
+
+def escalation_trigger(payload: Mapping[str, Any], result: Mapping[str, Any]) -> str | None:
+    status = payload.get("status")
+    retry_count = int(payload.get("retryCount", 0))
+    if not payload.get("modelSupported", True):
+        return "unsupported-model"
+    if status == "timeout":
+        return "timeout"
+    if status == "failed" and retry_count > 0:
+        return "repeated-failure"
+    if status == "no-op" and retry_count > 0:
+        return "repeated-no-op"
+    if payload.get("scopeViolation"):
+        return "scope-violation"
+    if payload.get("malformedOutput"):
+        return "malformed-output"
+    return None
 
 
 def decide(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -50,7 +69,21 @@ def load_json(stdin: TextIO) -> Mapping[str, Any]:
 
 def main(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
     try:
-        result = decide(load_json(stdin))
+        payload = load_json(stdin)
+        result = decide(payload)
+        event_file = payload.get("eventFile")
+        trigger = escalation_trigger(payload, result)
+        if event_file and trigger:
+            try:
+                from escalation_events import record
+                record(Path(str(event_file)), task_id=str(payload.get("taskId", "unknown")),
+                       from_model=str(payload.get("fromModel", "unknown")),
+                       to_model=str(payload.get("toModel", "unknown")),
+                       provider=str(payload.get("provider", "unknown")),
+                       trigger=trigger, decision=str(result.get("decision", "unknown")),
+                       retry_count=int(payload.get("retryCount", 0)))
+            except (OSError, ValueError, TypeError):
+                pass
     except (json.JSONDecodeError, TypeError, ValueError) as error:
         print(json.dumps({"error": str(error)}), file=stdout)
         return 1

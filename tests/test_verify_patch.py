@@ -91,6 +91,24 @@ class VerifyPatchTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("write scope", result.stdout)
 
+    def test_scope_violation_records_escalation(self):
+        (self.repo / "tracked.txt").write_text("after\n", encoding="utf-8")
+        event_file = self.repo / "events.jsonl"
+        result = self.run_verify(
+            {
+                "status": "completed",
+                "changedFiles": ["tracked.txt"],
+                "tests": [],
+                "risks": [],
+                "nextStep": "fallback",
+            },
+            "--write-scope", "other.txt", "--event-file", str(event_file),
+            "--from-model", "qwen", "--to-model", "devstral",
+        )
+        self.assertNotEqual(result.returncode, 0)
+        event = json.loads(event_file.read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual(event["trigger"], "scope-violation")
+
     def test_parent_traversal_path_is_rejected(self):
         result = self.run_verify(
             {

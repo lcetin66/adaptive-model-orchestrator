@@ -3,11 +3,14 @@
 
 import unittest
 import tempfile
+import json
 from pathlib import Path
 
 from scripts.provider_adapters import adapter
 from scripts.model_health import load, record, route
 from scripts.environment_inventory import cloud_plan, local_recommendations, purpose
+from scripts.escalation_events import record as event_record, summary
+from scripts.usage_report import cost_for, extract_usage, write_report
 
 
 class ProviderAdapterTests(unittest.TestCase):
@@ -27,6 +30,17 @@ class ProviderAdapterTests(unittest.TestCase):
 
     def test_remote_endpoint_requires_explicit_runner_consent(self):
         self.assertEqual(adapter("openai-compatible").name, "openai-compatible")
+
+    def test_openai_compatible_endpoint_does_not_duplicate_v1(self):
+        transport = adapter("openai-compatible")
+        self.assertEqual(
+            transport.endpoint("https://openrouter.ai/api/v1", "model"),
+            "https://openrouter.ai/api/v1/chat/completions",
+        )
+        self.assertEqual(
+            transport.endpoint("http://127.0.0.1:1234", "model"),
+            "http://127.0.0.1:1234/v1/chat/completions",
+        )
 
     def test_failed_or_noop_model_is_routed_proposal_only(self):
         registry = load(Path(tempfile.mkdtemp()) / "health.json")
@@ -57,6 +71,28 @@ class ProviderAdapterTests(unittest.TestCase):
         result = cloud_plan(["anthropic", "gemini"])
         self.assertEqual(result[1]["provider"], "anthropic")
         self.assertEqual(result[2]["provider"], "gemini")
+
+    def test_escalation_summary_counts_triggers(self):
+        path = Path(tempfile.mkdtemp()) / "events.jsonl"
+        event_record(path, task_id="t1", from_model="qwen", to_model="devstral", trigger="scope-violation", decision="fallback")
+        self.assertEqual(summary(path)["triggers"]["scope-violation"], 1)
+
+    def test_usage_report_normalizes_cloud_and_local_usage(self):
+        cloud = extract_usage("openai-compatible", {"usage": {"prompt_tokens": 10, "completion_tokens": 4, "total_tokens": 14}})
+        local = extract_usage("ollama", {"prompt_eval_count": 8, "eval_count": 3})
+        self.assertEqual(cloud["totalTokens"], 14)
+        self.assertEqual(local["totalTokens"], 11)
+        self.assertEqual(cost_for(cloud, 1.0, 2.0), 0.000018)
+
+    def test_usage_report_keeps_unknown_cost_explicit(self):
+        path = Path(tempfile.mkdtemp()) / "report.json"
+        write_report(path, {"provider": "openai", "model": "primary"}, {
+            "provider": "ollama", "model": "devstral", "role": "coding", "task": "tiny task",
+            "calls": 1, "inputTokens": 8, "outputTokens": 3, "totalTokens": 11, "estimatedCost": None,
+        })
+        report = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(report["totals"]["localTokens"], 11)
+        self.assertIsNone(report["totals"]["estimatedCost"])
 
 
 if __name__ == "__main__":

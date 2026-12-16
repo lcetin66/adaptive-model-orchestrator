@@ -86,3 +86,14 @@ Primary agent her zaman:
 6. Thread cleanup, retry ve maliyet/latency raporu.
 
 Bu çözüm tamamlanana kadar Ollama modelleri yanlış biçimde “kod yazdı” olarak raporlanmayacak; yalnızca doğrulanmış patch veya proposal olarak değerlendirilecektir.
+
+## 2026-12-15 explicit context and bounded reads
+
+The runner accepts one or more explicit `--context-file` arguments and prepends
+their contents to the delegated task. This carries project identity, source of
+truth, write rules, and test commands without treating a path in a prompt as a
+filesystem permission.
+
+The `read_file` tool supports bounded line ranges so large files do not consume
+the entire local model context. Ollama requests also accept explicit
+`--num-ctx` and `--keep-alive` controls.
