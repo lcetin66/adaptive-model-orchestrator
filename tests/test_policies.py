@@ -3,6 +3,7 @@
 
 import json
 import os
+import tempfile
 import subprocess
 import sys
 import unittest
@@ -113,3 +114,23 @@ class PolicyTests(unittest.TestCase):
         probe = json.loads(result.stdout)
         self.assertEqual(probe["status"], "unknown")
         self.assertIn("do-not-spend-automatically", probe["actions"])
+
+    def test_repeated_noop_writes_escalation_event(self):
+        with tempfile.TemporaryDirectory() as directory:
+            event_file = os.path.join(directory, "events.jsonl")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts/agent_state.py")],
+                input=json.dumps({
+                    "status": "no-op", "retryCount": 1, "taskId": "t1",
+                    "fromModel": "qwen", "toModel": "devstral",
+                    "eventFile": event_file,
+                }),
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertEqual(json.loads(result.stdout)["decision"], "fallback")
+            with open(event_file, encoding="utf-8") as handle:
+                event = json.loads(handle.readline())
+            self.assertEqual(event["trigger"], "repeated-no-op")
+            self.assertNotIn("content", event)

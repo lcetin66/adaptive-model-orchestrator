@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.1.0
+version: 1.1.1
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -154,6 +154,11 @@ with an explicitly approved alternative.
 Use `scripts/quota_probe.mjs` only when the user has explicitly configured an
 approved provider credential. A missing credential or unsupported provider must
 remain `unknown`; it must not trigger a billable request.
+
+When retry or fallback escalates a task, record the trigger with
+`scripts/escalation_events.py`. Store only routing evidence such as source and
+target model, trigger, decision, and retry count; never store prompts, file
+contents, or credentials.
 
 Use the relevant scenarios in `evals/` to verify model routing, local-agent delegation, and handoffs. A routing decision is incomplete until the selected model, reason, fallback, and evidence are recorded.
 

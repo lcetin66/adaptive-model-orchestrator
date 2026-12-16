@@ -8,6 +8,7 @@ from pathlib import Path
 from scripts.provider_adapters import adapter
 from scripts.model_health import load, record, route
 from scripts.environment_inventory import cloud_plan, local_recommendations, purpose
+from scripts.escalation_events import record as event_record, summary
 
 
 class ProviderAdapterTests(unittest.TestCase):
@@ -57,6 +58,11 @@ class ProviderAdapterTests(unittest.TestCase):
         result = cloud_plan(["anthropic", "gemini"])
         self.assertEqual(result[1]["provider"], "anthropic")
         self.assertEqual(result[2]["provider"], "gemini")
+
+    def test_escalation_summary_counts_triggers(self):
+        path = Path(tempfile.mkdtemp()) / "events.jsonl"
+        event_record(path, task_id="t1", from_model="qwen", to_model="devstral", trigger="scope-violation", decision="fallback")
+        self.assertEqual(summary(path)["triggers"]["scope-violation"], 1)
 
 
 if __name__ == "__main__":

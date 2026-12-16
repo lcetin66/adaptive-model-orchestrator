@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.0**
+**Sürüm: 1.1.1**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -41,6 +41,14 @@ adapter’ı üzerinden kullanılır.
 - Yerel model boyutu ile fiziksel bellek için muhafazakâr kapasite raporu üretilir.
 - Terminal ajan sonuçları terminal durumlarda otomatik kapanış bilgisi taşır.
 - Kota anahtarı yoksa sağlayıcı çağrısı yapılmaz; durum `unknown` olarak kullanıcı kararına bırakılır.
+
+## v1.1.1 değişiklikleri
+
+- Gizlilik korumalı escalation olay günlüğü eklendi.
+- Tekrarlanan no-op/başarısızlık, timeout, scope ihlali, bozuk çıktı, kota ve
+  kapasite tetikleyicileri kaydedilir.
+- Retry ve fallback kurallarını ölçmek için özet rapor eklendi.
+- Prompt, dosya içeriği veya API anahtarı loglanmaz.
 
 ## Dil dosyaları
 

@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Deutsch
 
-**Version: 1.1.0**
+**Version: 1.1.1**
 
 AMO ist ein provider-neutrales Skill-Paket, das je nach Aufgabenphase,
 Kontextkapazität, Qualitätsbedarf, Kosten und verfügbaren Werkzeugen das
@@ -17,6 +17,13 @@ Kernanweisungen; `references/`, `agents/`, `evals/` und `scripts/` enthalten die
 v1.1-Regeln für Routing und Verifikation.
 
 ## Änderungen in v1.1
+
+## Änderungen in v1.1.1
+
+- Datenschutzfreundliche Eskalationsereignisse und Trigger-Zusammenfassungen.
+- Erfassung von Retries, Timeouts, Scope-Verletzungen, fehlerhaften Ausgaben,
+  Quoten- und Kapazitätsgrenzen.
+- Keine Prompts, Dateiinhalte oder Zugangsdaten in den Logs.
 
 - Execution Contract und Verifikation des echten Git-Diffs
 - Plan-only-Ergebnisse werden als `no-op` statt als Erfolg behandelt

@@ -39,6 +39,7 @@ HELPERS: Final = (
     "scripts/copilot_host_adapter.py",
     "scripts/model_health.py",
     "scripts/environment_inventory.py",
+    "scripts/escalation_events.py",
 )
 
 

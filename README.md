@@ -1,6 +1,6 @@
 # 🧠 Adaptive Model Orchestrator
 
-**Version: 1.1.0**
+**Version: 1.1.1**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -122,6 +122,16 @@ returns malformed output, no-op tool proposals, or failed tests is routed as
 `proposal-only` until a new verified smoke test changes its status.
 The runner stores this state under `.amo/model-health.json` by default and
 requires an explicit `--force-probe` to retest a rejected model.
+
+## v1.1.1 Changes
+
+- Added privacy-preserving escalation event logging.
+- Added trigger categories for repeated no-ops, repeated failures, timeouts,
+  scope violations, malformed output, unsupported models, quota thresholds, and
+  insufficient local capacity.
+- Added escalation summaries so retry and fallback rules can be measured over
+  time.
+- Integrated repeated retry evidence with the agent-state fallback decision.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and
