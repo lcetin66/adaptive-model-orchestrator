@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.3**
+**Sürüm: 1.1.4**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -69,6 +69,12 @@ adapter’ı üzerinden kullanılır.
 - Kullanıcının verdiği timeout, model ailesinin güvenli üst sınırıyla kısıtlanır.
 - Context girdisi seçilen model context penceresine göre sınırlandırılır.
 - Sahte tool-call ve model limitleri için regresyon testleri eklendi.
+
+## v1.1.4 değişiklikleri
+
+- Timeout, bağlantı ve yanıt hatalarında da kullanım raporu yazılır.
+- `read_file`, `apply_patch` ve `run_test` için geçici workspace self-test’i eklendi.
+- Tüm araçlar doğrulanmadan `workspaceAgentVerified` true yapılmaz.
 
 ## Dil dosyaları
 

@@ -69,8 +69,18 @@ def main() -> int:
     parser.add_argument("--model")
     parser.add_argument("--protocol", choices=("auto", "ollama", "openai-compatible"), default="auto")
     parser.add_argument("--timeout", type=float, default=2.0)
+    parser.add_argument("--workspace-self-test", action="store_true", help="explicitly verify read_file, apply_patch, and run_test in a temporary workspace")
     args = parser.parse_args()
-    print(json.dumps(probe(args.base_url, args.model, args.timeout, args.protocol), indent=2, sort_keys=True))
+    result = probe(args.base_url, args.model, args.timeout, args.protocol)
+    if args.workspace_self_test and result.get("modelAvailable") and args.model:
+        from workspace_self_test import self_test
+        result["workspaceSelfTest"] = self_test(args.base_url, args.model, args.protocol, max(args.timeout, 30.0))
+        result["workspaceAgentVerified"] = bool(result["workspaceSelfTest"].get("workspaceAgentVerified"))
+        result["toolAccess"] = result["workspaceAgentVerified"]
+        result["filesystemAccess"] = result["workspaceAgentVerified"]
+        result["terminalAccess"] = result["workspaceAgentVerified"]
+        result["patchMode"] = "workspace-agent" if result["workspaceAgentVerified"] else "proposal"
+    print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 
 

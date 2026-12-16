@@ -1,6 +1,6 @@
 # 🧠 AMO - Adaptive Model Orchestrator
 
-**Version: 1.1.3**
+**Version: 1.1.4**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -157,6 +157,14 @@ requires an explicit `--force-probe` to retest a rejected model.
 - Couples context input bounds to the selected model context window.
 - Adds regression coverage for malformed tool-call detection and the tightened
   limits.
+
+## v1.1.4 Changes
+
+- Writes usage reports for timeout, connection, and response failures.
+- Adds an explicit temporary-workspace self-test for `read_file`, `apply_patch`,
+  and `run_test`.
+- Keeps workspace-agent verification false unless all required tools pass the
+  self-test; capability listing alone is not treated as proof.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and
