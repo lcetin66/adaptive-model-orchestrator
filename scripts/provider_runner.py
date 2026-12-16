@@ -92,7 +92,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 def _record_usage(args: argparse.Namespace, usage: dict[str, int], call_count: int) -> None:
     if not args.report_file:
         return
-    provider = "openai-compatible-local" if local_endpoint(args.endpoint) else args.provider
+    provider = args.provider if args.provider == "ollama" else ("openai-compatible-local" if local_endpoint(args.endpoint) else args.provider)
     write_report(Path(args.report_file), {"provider": args.orchestrator_provider, "model": args.orchestrator_model}, {
         "provider": provider, "model": args.model, "role": args.role, "task": args.task_label,
         "calls": call_count, **usage,
