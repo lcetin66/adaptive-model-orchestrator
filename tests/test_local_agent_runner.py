@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.local_agent_runner import Workspace, compose_task, patch_paths, safe_path
+from scripts.local_agent_runner import Workspace, compose_task, extract_text_patch, model_limits, patch_paths, safe_path
 
 
 class LocalAgentRunnerTests(unittest.TestCase):
@@ -46,6 +46,23 @@ class LocalAgentRunnerTests(unittest.TestCase):
             task = compose_task("run the smoke test", [str(context)])
             self.assertIn("AMO_PROJECT=adaptive-model-orchestrator", task)
             self.assertIn("## Assigned task\nrun the smoke test", task)
+
+    def test_text_patch_fallback_extracts_only_unified_diff(self):
+        patch = "Here is the patch:\n```diff\n--- a/allowed.txt\n+++ b/allowed.txt\n@@\n-old\n+new\n```"
+        self.assertIn("+++ b/allowed.txt", extract_text_patch(patch) or "")
+        self.assertIsNone(extract_text_patch("Here is a plan without a patch."))
+
+    def test_model_limits_adapt_to_coding_model(self):
+        self.assertEqual(model_limits("devstral-small-2:latest", "workspace-agent"), (16384, 180.0))
+        self.assertEqual(model_limits("qwen2.5-coder:3b", "proposal"), (8192, 60.0))
+
+    def test_composed_context_requires_tool_and_test(self):
+        with tempfile.TemporaryDirectory() as directory:
+            context = Path(directory) / "context.md"
+            context.write_text("context", encoding="utf-8")
+            task = compose_task("change one file", [str(context)])
+            self.assertIn("prefer apply_patch", task)
+            self.assertIn("run the configured test", task)
 
 
 if __name__ == "__main__":

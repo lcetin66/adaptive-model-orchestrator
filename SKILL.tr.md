@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.1**
+**Sürüm: 1.1.2**
 
 ## Amaç
 

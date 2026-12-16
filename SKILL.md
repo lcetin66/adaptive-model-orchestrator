@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.1.1
+version: 1.1.2
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -119,6 +119,13 @@ Ollama chat and the OpenAI-compatible local protocol used by llama.cpp,
 LM Studio, vLLM, LocalAI, and similar servers. Keep `proposal` as the default;
 enable `workspace-agent` only with an explicit root, write scope, and primary
 test command.
+
+In v1.1.2, workspace agents receive a stricter tool-use contract. The runner
+detects a missing first tool call early, adapts context and timeout defaults to
+the observed model family, records safe tool-call summaries, and can optionally
+validate a unified patch returned as text with `--text-patch-fallback`. That
+fallback is opt-in and still requires write-scope validation, `git apply --check`,
+an observable diff, and a passing primary test.
 
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.

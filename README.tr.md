@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.1**
+**Sürüm: 1.1.2**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -52,6 +52,15 @@ adapter’ı üzerinden kullanılır.
 - Görev sonunda sağlayıcı, model, rol ve input/output/toplam token raporu
   üretilebilir; fiyat ve kullanım verisi yoksa maliyet `unknown` kalır.
 - Yerel token tasarrufu karşı-olgusal bir tahmin olarak açıkça işaretlenir.
+
+## v1.1.2 değişiklikleri
+
+- İlk tool-call gelmezse daha erken no-op tespiti yapılır.
+- Yerel yürütme sözleşmesi write tool ve test çalıştırmayı açıkça ister.
+- Yerel ajanların tool-call özetleri gizlilik korunarak kaydedilir.
+- Context ve timeout varsayılanları model ailesine göre seçilir.
+- Metin patch fallback’i yalnızca açıkça etkinleştirilirse, scope ve test
+  doğrulamasıyla uygulanır.
 
 ## Dil dosyaları
 
