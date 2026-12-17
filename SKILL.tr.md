@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.6**
+**Sürüm: 1.1.7**
 
 OpenAI-compatible döngüde tekrarlanan patch çağrıları yeniden uygulanmaz; round
 limitine ulaşılsa bile doğrulanmış son patch test sonucu ile korunur.

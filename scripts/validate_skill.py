@@ -43,6 +43,7 @@ HELPERS: Final = (
     "scripts/usage_report.py",
     "scripts/workspace_self_test.py",
     "scripts/provider_errors.py",
+    "scripts/model_formats.py",
 )
 
 

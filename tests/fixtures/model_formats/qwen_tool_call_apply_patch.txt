@@ -1,0 +1,1 @@
+<tool_call>{"name":"apply_patch","arguments":"{\"patch\":\"--- a/example.txt\\n+++ b/example.txt\\n@@ -1 +1 @@\\n-before\\n+after\\n\"}"}</tool_call>

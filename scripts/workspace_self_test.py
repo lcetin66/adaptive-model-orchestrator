@@ -23,7 +23,7 @@ except ModuleNotFoundError:
 REQUIRED_TOOLS = {"read_file", "apply_patch", "run_test"}
 
 
-def self_test(endpoint: str, model: str, protocol: str, timeout: float, api_key_env: str | None = None) -> dict[str, Any]:
+def self_test(endpoint: str, model: str, protocol: str, timeout: float, api_key_env: str | None = None, model_format: str = "native") -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="amo-workspace-self-test-") as directory:
         root = Path(directory)
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
@@ -41,6 +41,7 @@ def self_test(endpoint: str, model: str, protocol: str, timeout: float, api_key_
             input_price_per_million=None, output_price_per_million=None,
             text_patch_fallback=False,
             require_patch=True,
+            model_format=model_format,
         )
         result = run(args)
         events = {item.get("name") for item in result.get("toolCalls", []) if item.get("status") == "ok"}
@@ -55,8 +56,9 @@ def main() -> int:
     parser.add_argument("--protocol", choices=("auto", "ollama", "openai-compatible"), default="auto")
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--api-key-env", help="environment variable containing the provider key; the value is never printed")
+    parser.add_argument("--model-format", default="native", help="text tool-call profile, e.g. qwen-xml")
     args = parser.parse_args()
-    print(json.dumps(self_test(args.endpoint, args.model, args.protocol, args.timeout, args.api_key_env), indent=2, sort_keys=True))
+    print(json.dumps(self_test(args.endpoint, args.model, args.protocol, args.timeout, args.api_key_env, args.model_format), indent=2, sort_keys=True))
     return 0
 
 
