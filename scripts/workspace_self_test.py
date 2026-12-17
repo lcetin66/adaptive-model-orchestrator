@@ -44,6 +44,7 @@ def self_test(endpoint: str, model: str, protocol: str, timeout: float, api_key_
             text_patch_fallback=False,
             require_patch=True,
             model_format=model_format,
+            raw_output_file=None,
         )
         try:
             result = run(args)
@@ -68,7 +69,7 @@ def main() -> int:
     parser.add_argument("--protocol", choices=("auto", "ollama", "openai-compatible"), default="auto")
     parser.add_argument("--timeout", type=float, default=120.0)
     parser.add_argument("--api-key-env", help="environment variable containing the provider key; the value is never printed")
-    parser.add_argument("--model-format", default="native", help="text tool-call profile, e.g. qwen-xml")
+    parser.add_argument("--model-format", default="auto", help="text tool-call profile or auto detection")
     args = parser.parse_args()
     print(json.dumps(self_test(args.endpoint, args.model, args.protocol, args.timeout, args.api_key_env, args.model_format), indent=2, sort_keys=True))
     return 0

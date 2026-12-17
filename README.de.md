@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Deutsch
 
-**Version: 1.1.9**
+**Version: 1.2.0**
 
 AMO ist ein provider-neutrales Skill-Paket, das je nach Aufgabenphase,
 Kontextkapazität, Qualitätsbedarf, Kosten und verfügbaren Werkzeugen das
@@ -94,6 +94,16 @@ v1.1-Regeln für Routing und Verifikation.
 - Dieselbe Normalisierung gilt für `apply_patch`-Argumente und den Text-Fallback.
 - Gültige Text-Diffs durchlaufen Scope-, `git apply --check`- und Test-Gates ohne
   einen modellspezifischen Adapter.
+
+## Änderungen in v1.2.0
+
+- Automatische Registry-Normalisierung für native Aufrufe, JSON-Aufrufe, Qwen-
+  XML, Plain-/Fence-Unified-Diffs und JSON-enthaltene Patches.
+- Modelle ohne Tool-Calls werden sicher in den `patch-text`-Pfad geleitet.
+- Patch-Erzeugung, Anwendung, Test und Workspace-Verifikation werden je Modell
+  getrennt protokolliert.
+- Ein Vergleichshelfer für direkte Ollama- und AMO-Aufrufe mit Rohantworten
+  wurde ergänzt.
 
 - Execution Contract und Verifikation des echten Git-Diffs
 - Plan-only-Ergebnisse werden als `no-op` statt als Erfolg behandelt
