@@ -16,8 +16,10 @@ from typing import Any
 
 try:
     from local_agent_runner import run
+    from provider_errors import ProviderError
 except ModuleNotFoundError:
     from scripts.local_agent_runner import run
+    from scripts.provider_errors import ProviderError
 
 
 REQUIRED_TOOLS = {"read_file", "apply_patch", "run_test"}
@@ -43,7 +45,17 @@ def self_test(endpoint: str, model: str, protocol: str, timeout: float, api_key_
             require_patch=True,
             model_format=model_format,
         )
-        result = run(args)
+        try:
+            result = run(args)
+        except ProviderError as error:
+            result = {
+                "status": "failed",
+                "failureClass": error.code,
+                "reason": str(error),
+                "changedFiles": [],
+                "tests": [],
+                "toolCalls": [],
+            }
         events = {item.get("name") for item in result.get("toolCalls", []) if item.get("status") == "ok"}
         verified = result.get("status") == "completed" and REQUIRED_TOOLS <= events
         return {"status": "verified" if verified else "unverified", "workspaceAgentVerified": verified, "requiredTools": sorted(REQUIRED_TOOLS), "observedTools": sorted(events), "model": model, "provider": protocol, "runnerResult": result}

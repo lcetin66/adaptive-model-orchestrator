@@ -335,7 +335,21 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         calls = message.get("tool_calls", [])
         model_format = getattr(args, "model_format", "native")
         if not calls and model_format != "native" and str(message.get("content", "")).strip():
-            parsed = parse_model_text(str(message.get("content", "")), model_format)
+            try:
+                parsed = parse_model_text(str(message.get("content", "")), model_format)
+            except ProviderToolCallError as error:
+                _record_usage(args, usage_total, call_count, tool_events, "failed", str(error))
+                return {
+                    "status": "failed",
+                    "mode": args.mode,
+                    "model": args.model,
+                    "failureClass": "malformed-tool-call",
+                    "reason": str(error),
+                    "changedFiles": sorted(changed_files(root) - baseline),
+                    "tests": [],
+                    "toolCalls": tool_events,
+                    "nextStep": "fallback to a verified agent or retry with the correct model format",
+                }
             calls = [{"id": call.call_id, "type": "function", "function": {"name": call.name, "arguments": call.arguments}} for call in parsed.calls]
             message = dict(message)
             message["tool_calls"] = calls

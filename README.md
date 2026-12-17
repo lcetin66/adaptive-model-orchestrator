@@ -1,6 +1,6 @@
 # 🧠 AMO - Adaptive Model Orchestrator
 
-**Version: 1.1.7**
+**Version: 1.1.8**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -194,6 +194,12 @@ requires an explicit `--force-probe` to retest a rejected model.
   model name, or project.
 - Keeps unknown text non-executable and preserves the existing scope, patch,
   test, and primary-review gates.
+
+## v1.1.8 Changes
+
+- Converts missing or malformed model-format output into a structured failure.
+- Prevents parser tracebacks from escaping workspace self-tests.
+- Keeps `workspaceAgentVerified` false unless the complete tool chain succeeds.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and

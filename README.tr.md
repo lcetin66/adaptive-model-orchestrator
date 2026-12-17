@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.7**
+**Sürüm: 1.1.8**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -102,6 +102,12 @@ adapter’ı üzerinden kullanılır.
   eklendi.
 - Tanınmayan metin çalıştırılmaz; mevcut scope, patch, test ve ana inceleme
   kapıları korunur.
+
+## v1.1.8 değişiklikleri
+
+- Eksik veya bozuk model formatı yapılandırılmış başarısızlık olarak döndürülür.
+- Workspace self-test dışına parser traceback’i sızmaz.
+- Tam tool zinciri başarılı olmadıkça `workspaceAgentVerified` false kalır.
 
 ## Dil dosyaları
 

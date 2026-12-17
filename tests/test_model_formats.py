@@ -36,6 +36,10 @@ class ModelFormatTests(unittest.TestCase):
         self.assertEqual(result.calls, ())
         self.assertEqual(set(available_formats()), {"native", "json-text", "qwen-xml"})
 
+    def test_qwen_without_tool_block_is_not_silently_accepted(self):
+        with self.assertRaises(ProviderToolCallError):
+            parse_model_text("I cannot call tools for this request.", "qwen-xml")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.1.7
+version: 1.1.8
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -160,6 +160,11 @@ JSON text into the same safe tool-call object. Use `--model-format qwen-xml` or
 `--model-format json-text` only when the model emits that format; unrecognized
 text is never executed as a tool. The normal scope, patch, test, and primary
 review gates still apply.
+
+In v1.1.8, malformed or missing model-format output is returned as a
+structured failed/unverified result. Workspace self-tests never expose a
+parser traceback and never mark a model as a workspace agent unless the
+required tool chain actually succeeds.
 
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.
