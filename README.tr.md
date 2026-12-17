@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.9**
+**Sürüm: 1.2.0**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -115,6 +115,15 @@ adapter’ı üzerinden kullanılır.
 - Aynı normalizasyon `apply_patch` argümanlarında ve text fallback’te uygulanır.
 - Geçerli text diff, yeni model adapter’ı gerektirmeden scope, `git apply --check`
   ve test kapılarından geçirilir.
+
+## v1.2.0 değişiklikleri
+
+- Native çağrı, JSON çağrı, Qwen XML, düz/çitli unified diff ve JSON içindeki
+  patch için otomatik registry tabanlı normalizasyon eklendi.
+- Tool-call üretemeyen modeller güvenli `patch-text` akışına yönlendirilir.
+- Her model için patch üretme, uygulama, test ve workspace doğrulama durumları
+  ayrı kaydedilir.
+- Ham çıktılı, doğrudan Ollama ve AMO karşılaştırma yardımcısı eklendi.
 
 ## Dil dosyaları
 

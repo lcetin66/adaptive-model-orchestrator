@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.1.9
+version: 1.2.0
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -170,6 +170,13 @@ In v1.1.9, the shared patch normalizer accepts plain unified diffs and diffs
 wrapped in Markdown fences or surrounding prose. Patch normalization runs
 before scope checks and `git apply --check`; a valid text diff may continue
 through the same apply-and-test gate without a provider-specific adapter.
+
+In v1.2.0, model output normalization is registry-driven and automatic by
+default. Native calls, OpenAI-compatible JSON, Qwen XML, plain/fenced unified
+diffs, and JSON patch values are detected and normalized into the shared tool
+loop. A model that cannot produce tool calls can use `patch-text`; capability
+is still proven only by `read_file → apply_patch → run_test`, and each model's
+patch, apply, test, and workspace verification status is recorded separately.
 
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.

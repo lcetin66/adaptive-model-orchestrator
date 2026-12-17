@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from scripts.local_agent_runner import Workspace, _record_usage, chat_endpoint, compose_task, extract_text_patch, malformed_tool_call, model_limits, normalize_unified_diff, patch_paths, safe_path
+from scripts.local_agent_runner import Workspace, _record_usage, append_raw_output, chat_endpoint, compose_task, extract_text_patch, malformed_tool_call, model_limits, normalize_unified_diff, patch_paths, safe_path
 
 
 class LocalAgentRunnerTests(unittest.TestCase):
@@ -92,6 +92,12 @@ class LocalAgentRunnerTests(unittest.TestCase):
             self.assertEqual(report["agents"][0]["status"], "timeout")
             self.assertEqual(report["agents"][0]["error"], "socket timeout")
             self.assertIsNone(report["totals"]["estimatedCost"])
+
+    def test_raw_output_capture_is_explicit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "raw.jsonl"
+            append_raw_output(str(path), "fixture-model", {"message": {"content": "raw"}})
+            self.assertIn('"model": "fixture-model"', path.read_text())
 
     def test_apply_patch_is_idempotent_for_repeated_calls(self):
         with tempfile.TemporaryDirectory() as directory:

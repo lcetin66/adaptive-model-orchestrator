@@ -44,6 +44,8 @@ HELPERS: Final = (
     "scripts/workspace_self_test.py",
     "scripts/provider_errors.py",
     "scripts/model_formats.py",
+    "scripts/patch_normalizer.py",
+    "scripts/model_comparison.py",
 )
 
 

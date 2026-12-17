@@ -32,11 +32,13 @@ from urllib.request import Request, urlopen
 try:
     from usage_report import cost_for, extract_usage, write_report
     from provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError, ProviderToolCallError
-    from model_formats import parse_model_text
+    from model_formats import parse_auto, parse_model_text
+    from patch_normalizer import normalize_unified_diff
 except ModuleNotFoundError:
     from scripts.usage_report import cost_for, extract_usage, write_report
     from scripts.provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError, ProviderToolCallError
-    from scripts.model_formats import parse_model_text
+    from scripts.model_formats import parse_auto, parse_model_text
+    from scripts.patch_normalizer import normalize_unified_diff
 
 MAX_BODY_BYTES: Final = 2 * 1024 * 1024
 MAX_FILE_BYTES: Final = 512 * 1024
@@ -146,22 +148,6 @@ def patch_paths(patch: str) -> set[str]:
     if not paths:
         raise ValueError("patch has no repository file targets")
     return paths
-
-
-def normalize_unified_diff(text: str) -> str | None:
-    """Remove prose/fences while preserving a complete unified diff."""
-    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    start = re.search(r"(?m)^--- a/[^\n]+\n\+\+\+ b/[^\n]+\n", normalized)
-    if not start:
-        return None
-    candidate = normalized[start.start():]
-    fence = re.search(r"(?m)^\s*```\s*$", candidate)
-    if fence:
-        candidate = candidate[:fence.start()]
-    candidate = candidate.strip() + "\n"
-    if "+++ b/" not in candidate or "@@" not in candidate:
-        return None
-    return candidate
 
 
 def extract_text_patch(text: str) -> str | None:
@@ -291,6 +277,16 @@ def extract_message(protocol: str, response: Mapping[str, Any]) -> Mapping[str, 
     return message
 
 
+def append_raw_output(path: str | None, model: str, response: Mapping[str, Any]) -> None:
+    """Optionally persist raw provider responses for an explicit comparison run."""
+    if not path:
+        return
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"model": model, "response": response}, ensure_ascii=False) + "\n")
+
+
 def run(args: argparse.Namespace) -> dict[str, Any]:
     if not args.allow_remote and not local_endpoint(args.endpoint):
         return {"status": "unavailable", "reason": "remote-endpoint-requires-explicit-allow-remote"}
@@ -340,6 +336,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             usage_unknown = {"inputTokens": None, "outputTokens": None, "totalTokens": None}
             _record_usage(args, usage_unknown, call_count, tool_events, "failed", str(error))
             return {"status": "failed", "mode": args.mode, "model": args.model, "failureClass": "connection-or-response-error", "reason": str(error), "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "toolCalls": tool_events}
+        append_raw_output(getattr(args, "raw_output_file", None), args.model, response)
         usage = extract_usage("ollama" if protocol == "ollama" else "openai-compatible", response)
         call_count += 1
         for field in usage_total:
@@ -348,9 +345,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         message = extract_message(protocol, response)
         calls = message.get("tool_calls", [])
         model_format = getattr(args, "model_format", "native")
-        if not calls and model_format != "native" and str(message.get("content", "")).strip():
+        if not calls and model_format not in {"native"} and str(message.get("content", "")).strip():
             try:
-                parsed = parse_model_text(str(message.get("content", "")), model_format)
+                parsed = parse_auto(str(message.get("content", ""))) if model_format == "auto" else parse_model_text(str(message.get("content", "")), model_format)
             except ProviderToolCallError as error:
                 _record_usage(args, usage_total, call_count, tool_events, "failed", str(error))
                 return {
@@ -381,8 +378,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                         workspace.call("apply_patch", {"patch": patch})
                         tool_events.append({"name": "text_patch_fallback", "status": "applied"})
                         workspace.call("run_test", {})
+                        tool_events.append({"name": "run_test", "status": "ok", "source": "primary-gate"})
                     except (OSError, ValueError, subprocess.SubprocessError) as error:
                         tool_events.append({"name": "text_patch_fallback", "status": "rejected"})
+                        if "test" in str(error).lower():
+                            tool_events.append({"name": "run_test", "status": "error", "source": "primary-gate", "error": str(error)[:500]})
                         result = {"status": "failed", "mode": args.mode, "patchMode": "text-patch-fallback", "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "risks": [str(error)], "toolCalls": tool_events, "nextStep": "review the rejected patch"}
                         _record_usage(args, usage_total, call_count, tool_events)
                         return result
@@ -396,7 +396,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                     # The primary runner owns the final test gate even when the
                     # model forgets to call run_test itself.
                     workspace.call("run_test", {})
+                    tool_events.append({"name": "run_test", "status": "ok", "source": "primary-gate"})
                 except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    tool_events.append({"name": "run_test", "status": "error", "source": "primary-gate", "error": str(error)[:500]})
                     test_error = str(error)
             if actual and workspace.tested_files == actual:
                 result = {"status": "completed", "mode": args.mode, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "toolCalls": tool_events, "nextStep": "primary review"}
@@ -440,8 +442,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     if actual and workspace.test_command:
         try:
             workspace.call("run_test", {})
-        except (OSError, ValueError, subprocess.SubprocessError):
-            pass
+            tool_events.append({"name": "run_test", "status": "ok", "source": "primary-gate"})
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            tool_events.append({"name": "run_test", "status": "error", "source": "primary-gate", "error": str(error)[:500]})
     if actual and workspace.tested_files == actual:
         result = {"status": "completed", "mode": args.mode, "model": args.model, "patchMode": "workspace-agent", "roundLimitRecovered": True, "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "toolCalls": tool_events, "nextStep": "primary review"}
         _record_usage(args, usage_total, call_count, tool_events, "completed")
@@ -454,9 +457,14 @@ def _record_usage(args: argparse.Namespace, usage: dict[str, int | None], call_c
     if not args.report_file:
         return
     provider = "ollama" if args.protocol in {"auto", "ollama"} else "openai-compatible-local"
+    patch_produced = any(item.get("name") in {"apply_patch", "text_patch_fallback"} for item in tool_events)
+    patch_applied = any(item.get("name") in {"apply_patch", "text_patch_fallback"} and item.get("status") in {"ok", "applied"} for item in tool_events)
+    test_run = any(item.get("name") == "run_test" and item.get("status") == "ok" for item in tool_events)
     write_report(Path(args.report_file), {"provider": args.orchestrator_provider, "model": args.orchestrator_model}, {
         "provider": provider, "model": args.model, "role": args.role, "task": args.task_label,
-        "calls": call_count, "status": status, "error": error, "toolCalls": tool_events, **usage,
+        "calls": call_count, "status": status, "error": error, "toolCalls": tool_events,
+        "execution": {"patchProduced": patch_produced, "patchApplied": patch_applied, "testRun": test_run, "workspaceAgentVerified": status == "completed" and patch_applied and test_run},
+        **usage,
         "estimatedCost": cost_for(usage, args.input_price_per_million, args.output_price_per_million),
     })
 
@@ -478,6 +486,7 @@ def main() -> int:
     parser.add_argument("--num-ctx", type=int, help="Override the model-family Ollama context limit.")
     parser.add_argument("--keep-alive", default="10m", help="Ollama model keep-alive duration.")
     parser.add_argument("--report-file", help="append token and cost usage to a JSON task report")
+    parser.add_argument("--raw-output-file", help="append raw provider responses for an explicit model comparison")
     parser.add_argument("--role", default="delegated-agent")
     parser.add_argument("--task-label", default="delegated task")
     parser.add_argument("--orchestrator-provider", default="unknown")
@@ -486,7 +495,7 @@ def main() -> int:
     parser.add_argument("--output-price-per-million", type=float)
     parser.add_argument("--text-patch-fallback", action="store_true", help="Opt-in: validate and apply a unified patch found in model text.")
     parser.add_argument("--require-patch", action="store_true", help="Require apply_patch before permitting write-free workspace test execution.")
-    parser.add_argument("--model-format", default="native", help="text tool-call profile, e.g. qwen-xml or json-text")
+    parser.add_argument("--model-format", default="auto", help="text tool-call profile or auto detection")
     args = parser.parse_args()
     try:
         print(json.dumps(run(args), indent=2, sort_keys=True))

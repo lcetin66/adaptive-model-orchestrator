@@ -4,7 +4,7 @@
 import unittest
 from pathlib import Path
 
-from scripts.model_formats import available_formats, parse_model_text
+from scripts.model_formats import available_formats, detect_format, parse_auto, parse_model_text
 from scripts.provider_errors import ProviderToolCallError
 
 
@@ -34,7 +34,22 @@ class ModelFormatTests(unittest.TestCase):
     def test_native_profile_does_not_execute_text(self):
         result = parse_model_text('{"name":"apply_patch","arguments":{}}', "native")
         self.assertEqual(result.calls, ())
-        self.assertEqual(set(available_formats()), {"native", "json-text", "qwen-xml"})
+        self.assertEqual(set(available_formats()), {"native", "json-text", "qwen-xml", "patch-text", "patch-json"})
+
+    def test_auto_detects_plain_diff_as_apply_patch(self):
+        result = parse_model_text("--- a/example.txt\n+++ b/example.txt\n@@ -1 +1 @@\n-before\n+after\n", "patch-text")
+        self.assertEqual(result.calls[0].name, "apply_patch")
+        self.assertEqual(detect_format(result.text), "patch-text")
+
+    def test_auto_detects_qwen_and_json_patch_formats(self):
+        self.assertEqual(detect_format('<tool_call>{"name":"read_file","arguments":{"path":"x"}}</tool_call>'), "qwen-xml")
+        text = '{"patch":"--- a/x\\n+++ b/x\\n@@ -1 +1 @@\\n-a\\n+b\\n"}'
+        self.assertEqual(detect_format(text), "patch-json")
+        self.assertEqual(parse_auto(text).calls[0].name, "apply_patch")
+
+    def test_auto_detects_patch_inside_json(self):
+        result = parse_model_text('{"patch":"--- a/example.txt\\n+++ b/example.txt\\n@@ -1 +1 @@\\n-before\\n+after\\n"}', "patch-json")
+        self.assertEqual(result.calls[0].arguments["patch"].splitlines()[0], "--- a/example.txt")
 
     def test_qwen_without_tool_block_is_not_silently_accepted(self):
         with self.assertRaises(ProviderToolCallError):

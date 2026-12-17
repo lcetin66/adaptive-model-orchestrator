@@ -1,6 +1,6 @@
 # 🧠 AMO - Adaptive Model Orchestrator
 
-**Version: 1.1.9**
+**Version: 1.2.0**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -207,6 +207,15 @@ requires an explicit `--force-probe` to retest a rejected model.
 - Applies the same normalization to `apply_patch` arguments and text fallback.
 - Allows valid text diffs to continue through scope, `git apply --check`, and
   test gates without adding a model-specific adapter.
+
+## v1.2.0 Changes
+
+- Adds automatic registry-driven normalization for native calls, JSON calls,
+  Qwen XML, plain/fenced unified diffs, and JSON-contained patches.
+- Routes tool-call-incapable models through the safe `patch-text` path.
+- Records patch production, patch application, test execution, and workspace
+  verification separately for each model.
+- Adds an opt-in direct-versus-AMO Ollama comparison helper with raw outputs.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and
