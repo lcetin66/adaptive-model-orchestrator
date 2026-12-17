@@ -53,6 +53,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     usage_total = {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}
     call_count = 0
     processed_calls: set[str] = set()
+    failed_calls: dict[str, int] = {}
     for _ in range(MAX_TOOL_ROUNDS):
         response = request_json(endpoint, selected.payload(args.model, messages, tool_schema() if args.mode == "workspace-agent" else []), selected.headers(key), args.timeout)
         usage = extract_usage(args.provider, response)
@@ -93,7 +94,17 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                     processed_calls.add(call_key)
                 except Exception as error:  # tool failures are returned to the model for recovery
                     output = f"tool error: {error}"
+                    failed_calls[call_key] = failed_calls.get(call_key, 0) + 1
+                    if failed_calls[call_key] >= 2:
+                        result = {"status": "failed", "provider": args.provider, "failureClass": "repeated-tool-error", "reason": f"tool call repeated after error: {call.name}", "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "risks": ["repeated tool error"], "nextStep": "fallback to a verified agent"}
+                        _record_usage(args, usage_total, call_count)
+                        return result
             selected.tool_result(messages, call, output)
+        actual = changed_files(root) - baseline
+        if actual and workspace.tested_files == actual:
+            result = {"status": "completed", "provider": args.provider, "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "nextStep": "primary review"}
+            _record_usage(args, usage_total, call_count)
+            return result
     actual = changed_files(root) - baseline
     if actual and workspace.test_command:
         try:

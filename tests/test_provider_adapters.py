@@ -4,6 +4,9 @@
 import unittest
 import tempfile
 import json
+import subprocess
+from types import SimpleNamespace
+from unittest.mock import patch
 from pathlib import Path
 
 from scripts.provider_adapters import adapter
@@ -55,6 +58,25 @@ class ProviderAdapterTests(unittest.TestCase):
         self.assertEqual(ProviderConnectionError.code, "provider-connection-error")
         self.assertEqual(ProviderResponseError.code, "provider-response-error")
         self.assertEqual(ProviderTimeoutError.code, "provider-timeout")
+
+    def test_openai_compatible_loop_finishes_after_successful_run_test(self):
+        from scripts.provider_runner import run
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "fixture.txt").write_text("before\n", encoding="utf-8")
+            subprocess.run(["git", "add", "fixture.txt"], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=AMO", "-c", "user.email=amo@localhost", "commit", "-qm", "fixture"], cwd=root, check=True)
+            patch_text = "--- a/fixture.txt\n+++ b/fixture.txt\n@@ -1 +1 @@\n-before\n+after\n"
+            responses = [
+                {"choices": [{"message": {"content": "", "tool_calls": [{"id": "p1", "function": {"name": "apply_patch", "arguments": json.dumps({"patch": patch_text})}}]}}]},
+                {"choices": [{"message": {"content": "", "tool_calls": [{"id": "t1", "function": {"name": "run_test", "arguments": "{}"}}]}}]},
+            ]
+            args = SimpleNamespace(provider="openai-compatible", endpoint="http://127.0.0.1:1234", model="fixture-model", task="fixture", root=str(root), mode="workspace-agent", write_scope=["fixture.txt"], test_command=json.dumps(["python3", "-c", "from pathlib import Path; assert Path('fixture.txt').read_text() == 'after\\n'"]), api_key_env=None, allow_remote=False, timeout=5.0, health_file=str(root / "health.json"), force_probe=True, report_file=None, role="test", task_label="fixture", orchestrator_provider="test", orchestrator_model="test", input_price_per_million=None, output_price_per_million=None)
+            with patch("scripts.provider_runner.request_json", side_effect=responses):
+                result = run(args)
+            self.assertEqual(result["status"], "completed")
+            self.assertEqual(result["changedFiles"], ["fixture.txt"])
 
     def test_failed_or_noop_model_is_routed_proposal_only(self):
         registry = load(Path(tempfile.mkdtemp()) / "health.json")
