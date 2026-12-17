@@ -46,6 +46,7 @@ HELPERS: Final = (
     "scripts/model_formats.py",
     "scripts/patch_normalizer.py",
     "scripts/model_comparison.py",
+    "scripts/model_capabilities.py",
 )
 
 

@@ -1,6 +1,9 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.2.0**
+**Sürüm: 1.3.0**
+
+Yerel modeller capability registry ile otomatik taranır; doğrulanmış workspace
+modeli yoksa kod görevi patch-coder veya uygun hosted ajana yönlendirilir.
 
 OpenAI-compatible döngüde tekrarlanan patch çağrıları yeniden uygulanmaz; round
 limitine ulaşılsa bile doğrulanmış son patch test sonucu ile korunur.

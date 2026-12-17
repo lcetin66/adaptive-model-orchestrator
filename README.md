@@ -1,6 +1,6 @@
 # 🧠 AMO - Adaptive Model Orchestrator
 
-**Version: 1.2.0**
+**Version: 1.3.0**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -97,6 +97,8 @@ adaptive-model-orchestrator/
 ## 🚀 What It Covers
 
 - **Project discovery:** inspect the repository, tools, constraints, and available models.
+- **Capability routing:** scan local models into workspace-coder, patch-coder,
+  planning/review, embedding, or general-chat categories and route by evidence.
 - **Planning:** break a project into stages and select an appropriate model for each one.
 - **Agent orchestration:** delegate focused tasks and preserve context across handoffs.
 - **Implementation:** route coding, refactoring, tests, and repetitive transformations efficiently.
@@ -216,6 +218,14 @@ requires an explicit `--force-probe` to retest a rejected model.
 - Records patch production, patch application, test execution, and workspace
   verification separately for each model.
 - Adds an opt-in direct-versus-AMO Ollama comparison helper with raw outputs.
+
+## v1.3.0 Changes
+
+- Adds a persistent local capability registry.
+- Classifies models as workspace-coder, patch-coder, planning/review,
+  embedding, or general-chat using evidence.
+- Routes tasks from the registry without requiring users to know model names.
+- Keeps workspace-coder status gated by the real self-test.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and

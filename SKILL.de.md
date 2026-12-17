@@ -1,6 +1,10 @@
 # Adaptive Model Orchestrator — Deutsch
 
-**Version: 1.2.0**
+**Version: 1.3.0**
+
+Lokale Modelle werden automatisch über eine Capability-Registry erfasst; ohne
+verifizierten Workspace-Agenten wird eine Coding-Aufgabe an Patch-Coder oder
+einen passenden Hosted-Agenten weitergeleitet.
 
 Im OpenAI-kompatiblen Loop werden wiederholte Patches nicht erneut angewendet;
 ein verifizierter letzter Patch bleibt beim Round-Limit erhalten.

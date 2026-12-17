@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.2.0**
+**Sürüm: 1.3.0**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -124,6 +124,17 @@ adapter’ı üzerinden kullanılır.
 - Her model için patch üretme, uygulama, test ve workspace doğrulama durumları
   ayrı kaydedilir.
 - Ham çıktılı, doğrudan Ollama ve AMO karşılaştırma yardımcısı eklendi.
+
+- Yerel modeller otomatik capability registry’ye kaydedilir; kullanıcı model
+  adını bilmeden görev kategorisine göre yönlendirme yapılır.
+
+## v1.3.0 değişiklikleri
+
+- Kalıcı yerel capability registry eklendi.
+- Modeller kanıta göre workspace-coder, patch-coder, planning/review,
+  embedding veya general-chat olarak sınıflandırılır.
+- Kullanıcı model adını bilmeden görev registry üzerinden yönlendirilir.
+- Workspace-coder statüsü gerçek self-test kapısına bağlı kalır.
 
 ## Dil dosyaları
 
