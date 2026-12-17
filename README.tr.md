@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.6**
+**Sürüm: 1.1.7**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -92,6 +92,16 @@ adapter’ı üzerinden kullanılır.
 - Yerel OpenAI-compatible sunucularda `/v1` endpoint normalizasyonu düzeltildi.
 - `read_file → apply_patch → run_test` self-test zinciri katılaştırıldı.
 - JSON-string argüman ve reddedilen patch recovery fixture’ları eklendi.
+
+## v1.1.7 değişiklikleri
+
+- Sağlayıcı bağlantı adapter’ları ile model çıktı formatları birbirinden ayrıldı.
+- Native çağrılar, Qwen `<tool_call>` XML metni ve JSON metni ortak güvenli
+  tool-call nesnesine normalize edilir.
+- Sağlayıcı, model veya proje adına sabitlenmeyen format registry ve fixture’lar
+  eklendi.
+- Tanınmayan metin çalıştırılmaz; mevcut scope, patch, test ve ana inceleme
+  kapıları korunur.
 
 ## Dil dosyaları
 

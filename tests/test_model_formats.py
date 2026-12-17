@@ -1,0 +1,41 @@
+# Copyright (c) 2026 LCetin
+# SPDX-License-Identifier: MIT
+
+import unittest
+from pathlib import Path
+
+from scripts.model_formats import available_formats, parse_model_text
+from scripts.provider_errors import ProviderToolCallError
+
+
+class ModelFormatTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(__file__).parent / "fixtures" / "model_formats"
+
+    def test_qwen_xml_read_file_is_normalized(self):
+        result = parse_model_text((self.root / "qwen_tool_call_read_file.txt").read_text(), "qwen-xml")
+        self.assertEqual(result.calls[0].name, "read_file")
+        self.assertEqual(result.calls[0].arguments, {"path": "example.txt"})
+
+    def test_qwen_xml_accepts_stringified_arguments(self):
+        result = parse_model_text((self.root / "qwen_tool_call_apply_patch.txt").read_text(), "qwen")
+        self.assertEqual(result.calls[0].name, "apply_patch")
+        self.assertIn("+++ b/example.txt", result.calls[0].arguments["patch"])
+
+    def test_json_text_profile_is_provider_neutral(self):
+        result = parse_model_text('{"tool_calls":[{"id":"c1","function":{"name":"run_test","arguments":{}}}]}', "json-text")
+        self.assertEqual(result.calls[0].call_id, "c1")
+        self.assertEqual(result.calls[0].name, "run_test")
+
+    def test_unknown_tool_is_rejected(self):
+        with self.assertRaises(ProviderToolCallError):
+            parse_model_text('<tool_call>{"name":"shell","arguments":{}}</tool_call>', "qwen-xml")
+
+    def test_native_profile_does_not_execute_text(self):
+        result = parse_model_text('{"name":"apply_patch","arguments":{}}', "native")
+        self.assertEqual(result.calls, ())
+        self.assertEqual(set(available_formats()), {"native", "json-text", "qwen-xml"})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -18,11 +18,13 @@ try:
     from provider_adapters import adapter
     from usage_report import cost_for, extract_usage, write_report
     from provider_errors import ProviderError
+    from model_formats import parse_model_text
 except ModuleNotFoundError:
     from scripts.local_agent_runner import MAX_TOOL_ROUNDS, Workspace, local_endpoint, request_json, tool_schema, changed_files
     from scripts.provider_adapters import adapter
     from scripts.usage_report import cost_for, extract_usage, write_report
     from scripts.provider_errors import ProviderError
+    from scripts.model_formats import parse_model_text
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -62,6 +64,9 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             if usage[field] is not None:
                 usage_total[field] += int(usage[field])
         parsed = selected.parse(dict(response))
+        model_format = getattr(args, "model_format", "native")
+        if not parsed.calls and model_format != "native" and parsed.text.strip():
+            parsed = parse_model_text(parsed.text, model_format)
         if not parsed.calls:
             actual = changed_files(root) - baseline
             test_error: str | None = None
@@ -153,6 +158,7 @@ def main() -> int:
     parser.add_argument("--orchestrator-model", default="unknown")
     parser.add_argument("--input-price-per-million", type=float)
     parser.add_argument("--output-price-per-million", type=float)
+    parser.add_argument("--model-format", default="native", help="text tool-call profile, e.g. qwen-xml or json-text")
     args = parser.parse_args()
     try:
         result = run(args)

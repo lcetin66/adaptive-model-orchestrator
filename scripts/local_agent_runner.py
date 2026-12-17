@@ -31,10 +31,12 @@ from urllib.request import Request, urlopen
 
 try:
     from usage_report import cost_for, extract_usage, write_report
-    from provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError
+    from provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError, ProviderToolCallError
+    from model_formats import parse_model_text
 except ModuleNotFoundError:
     from scripts.usage_report import cost_for, extract_usage, write_report
-    from scripts.provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError
+    from scripts.provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError, ProviderToolCallError
+    from scripts.model_formats import parse_model_text
 
 MAX_BODY_BYTES: Final = 2 * 1024 * 1024
 MAX_FILE_BYTES: Final = 512 * 1024
@@ -331,6 +333,12 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 usage_total[field] += int(usage[field])
         message = extract_message(protocol, response)
         calls = message.get("tool_calls", [])
+        model_format = getattr(args, "model_format", "native")
+        if not calls and model_format != "native" and str(message.get("content", "")).strip():
+            parsed = parse_model_text(str(message.get("content", "")), model_format)
+            calls = [{"id": call.call_id, "type": "function", "function": {"name": call.name, "arguments": call.arguments}} for call in parsed.calls]
+            message = dict(message)
+            message["tool_calls"] = calls
         if not calls:
             actual = changed_files(root) - baseline
             text = str(message.get("content", ""))
@@ -450,6 +458,7 @@ def main() -> int:
     parser.add_argument("--output-price-per-million", type=float)
     parser.add_argument("--text-patch-fallback", action="store_true", help="Opt-in: validate and apply a unified patch found in model text.")
     parser.add_argument("--require-patch", action="store_true", help="Require apply_patch before permitting write-free workspace test execution.")
+    parser.add_argument("--model-format", default="native", help="text tool-call profile, e.g. qwen-xml or json-text")
     args = parser.parse_args()
     try:
         print(json.dumps(run(args), indent=2, sort_keys=True))
@@ -457,7 +466,7 @@ def main() -> int:
     except TimeoutError as error:
         print(json.dumps({"status": "timeout", "reason": str(error), "changedFiles": [], "tests": []}))
         return 1
-    except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as error:
+    except (OSError, ValueError, RuntimeError, json.JSONDecodeError, ProviderToolCallError) as error:
         print(json.dumps({"status": "failed", "reason": str(error), "changedFiles": [], "tests": []}))
         return 1
 

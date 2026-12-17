@@ -1,6 +1,6 @@
 # 🧠 AMO - Adaptive Model Orchestrator
 
-**Version: 1.1.6**
+**Version: 1.1.7**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -184,6 +184,16 @@ requires an explicit `--force-probe` to retest a rejected model.
 - Fixes `/v1` endpoint normalization for local OpenAI-compatible servers.
 - Adds strict self-test enforcement for `read_file → apply_patch → run_test`.
 - Adds fixtures for JSON-string arguments and rejected-patch recovery.
+
+## v1.1.7 Changes
+
+- Separates provider transport adapters from model-output format profiles.
+- Normalizes native calls, Qwen `<tool_call>` XML text, and JSON text into one
+  safe tool-call representation.
+- Adds model-format registry and fixtures without hard-coding a provider,
+  model name, or project.
+- Keeps unknown text non-executable and preserves the existing scope, patch,
+  test, and primary-review gates.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and

@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.1.6
+version: 1.1.7
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -153,6 +153,13 @@ In v1.1.6, the common loop is verified with real OpenAI-compatible Jan
 traffic: authenticated `/v1` endpoint normalization, JSON-string tool
 arguments, strict `read_file → apply_patch → run_test` self-tests, and rejected
 patch recovery fixtures.
+
+In v1.1.7, provider adapters and model-output formats are separate layers.
+The shared registry normalizes native calls, Qwen `<tool_call>` XML text, and
+JSON text into the same safe tool-call object. Use `--model-format qwen-xml` or
+`--model-format json-text` only when the model emits that format; unrecognized
+text is never executed as a tool. The normal scope, patch, test, and primary
+review gates still apply.
 
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.
