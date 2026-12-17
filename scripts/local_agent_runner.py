@@ -161,6 +161,7 @@ class Workspace:
         self.test_command = test_command
         self.baseline = baseline or set()
         self.tested_files: set[str] | None = None
+        self.applied_patches: set[str] = set()
 
     def call(self, name: str, args: Mapping[str, Any]) -> str:
         if name == "read_file":
@@ -187,13 +188,21 @@ class Workspace:
             return f"wrote {relative_name(self.root, path)}"
         if name == "apply_patch":
             patch = str(args.get("patch", ""))
+            patch_key = json.dumps(patch, ensure_ascii=False)
+            if patch_key in self.applied_patches:
+                return "patch already processed; do not apply it again"
             paths = patch_paths(patch)
             if self.scope and not paths <= self.scope:
                 raise ValueError("patch targets files outside declared write scope")
             check = subprocess.run(["git", "apply", "--check", "--whitespace=error"], input=patch, text=True, cwd=self.root, capture_output=True, check=False)
             if check.returncode:
+                reverse = subprocess.run(["git", "apply", "--reverse", "--check", "--whitespace=error"], input=patch, text=True, cwd=self.root, capture_output=True, check=False)
+                if reverse.returncode == 0:
+                    self.applied_patches.add(patch_key)
+                    return "patch already applied; do not apply it again"
                 raise ValueError(f"patch rejected: {check.stderr.strip()[:500]}")
             subprocess.run(["git", "apply", "--whitespace=error"], input=patch, text=True, cwd=self.root, capture_output=True, check=True)
+            self.applied_patches.add(patch_key)
             return f"applied patch to {', '.join(sorted(paths))}"
         if name == "run_test":
             if not self.test_command:
@@ -360,8 +369,18 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 messages.append({"role": "tool", "content": output})
             else:
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
+    actual = changed_files(root) - baseline
+    if actual and workspace.test_command:
+        try:
+            workspace.call("run_test", {})
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    if actual and workspace.tested_files == actual:
+        result = {"status": "completed", "mode": args.mode, "model": args.model, "patchMode": "workspace-agent", "roundLimitRecovered": True, "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "toolCalls": tool_events, "nextStep": "primary review"}
+        _record_usage(args, usage_total, call_count, tool_events, "completed")
+        return result
     _record_usage(args, usage_total, call_count, tool_events, "failed", "tool-call-round-limit")
-    return {"status": "failed", "mode": args.mode, "model": args.model, "failureClass": "tool-call-round-limit", "reason": "tool-call round limit exceeded", "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "toolCalls": tool_events, "nextStep": "fallback or retry with a smaller task"}
+    return {"status": "failed", "mode": args.mode, "model": args.model, "failureClass": "tool-call-round-limit", "reason": "tool-call round limit exceeded", "changedFiles": sorted(actual), "tests": [], "toolCalls": tool_events, "nextStep": "fallback or retry with a smaller task"}
 
 
 def _record_usage(args: argparse.Namespace, usage: dict[str, int | None], call_count: int, tool_events: list[dict[str, str]], status: str = "completed", error: str | None = None) -> None:

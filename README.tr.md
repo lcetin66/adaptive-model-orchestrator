@@ -83,6 +83,8 @@ adapter’ı üzerinden kullanılır.
 - Provider bağlantı, timeout, yanıt ve tool-call hataları standartlaştırıldı.
 - Workspace self-test geçici ve genel hale getirildi; proje/model adına bağlı değil.
 - Test modelleri ve projeleri çekirdek yönlendirme davranışından ayrıldı.
+- OpenAI-compatible döngüde tekrarlanan patch çağrıları idempotent hale getirildi;
+  round limitinde test edilmiş son patch korunur.
 
 ## Dil dosyaları
 

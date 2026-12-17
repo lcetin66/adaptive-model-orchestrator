@@ -3,6 +3,7 @@
 
 import tempfile
 import json
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -82,6 +83,18 @@ class LocalAgentRunnerTests(unittest.TestCase):
             self.assertEqual(report["agents"][0]["status"], "timeout")
             self.assertEqual(report["agents"][0]["error"], "socket timeout")
             self.assertIsNone(report["totals"]["estimatedCost"])
+
+    def test_apply_patch_is_idempotent_for_repeated_calls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "fixture.txt").write_text("before\n", encoding="utf-8")
+            subprocess.run(["git", "add", "fixture.txt"], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=AMO", "-c", "user.email=amo@localhost", "commit", "-qm", "fixture"], cwd=root, check=True)
+            workspace = Workspace(root, {"fixture.txt"}, None)
+            patch = "--- a/fixture.txt\n+++ b/fixture.txt\n@@ -1 +1 @@\n-before\n+after\n"
+            self.assertIn("applied patch", workspace.call("apply_patch", {"patch": patch}))
+            self.assertIn("already", workspace.call("apply_patch", {"patch": patch}))
 
 
 if __name__ == "__main__":

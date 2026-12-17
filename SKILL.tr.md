@@ -2,6 +2,9 @@
 
 **Sürüm: 1.1.5**
 
+OpenAI-compatible döngüde tekrarlanan patch çağrıları yeniden uygulanmaz; round
+limitine ulaşılsa bile doğrulanmış son patch test sonucu ile korunur.
+
 ## Amaç
 
 Her görev için kalite, bağlam, maliyet, gecikme ve mevcut modellere göre en uygun modeli ve çalışma hızını seç. Yeterli olduğu sürece hızlı lokal modelleri önceliklendir; karmaşıklık veya risk arttığında daha güçlü bir lokal ya da bulut modele geç.
