@@ -23,7 +23,7 @@ except ModuleNotFoundError:
 REQUIRED_TOOLS = {"read_file", "apply_patch", "run_test"}
 
 
-def self_test(endpoint: str, model: str, protocol: str, timeout: float) -> dict[str, Any]:
+def self_test(endpoint: str, model: str, protocol: str, timeout: float, api_key_env: str | None = None) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="amo-workspace-self-test-") as directory:
         root = Path(directory)
         subprocess.run(["git", "init", "-q"], cwd=root, check=True)
@@ -35,7 +35,7 @@ def self_test(endpoint: str, model: str, protocol: str, timeout: float) -> dict[
             task="Read probe.txt, then use apply_patch to change it from before to after, then run_test. Do not use write_file and do not create other files.",
             context_file=[], root=str(root), mode="workspace-agent", write_scope=["probe.txt"],
             test_command=json.dumps(["python3", "-c", "from pathlib import Path; assert Path('probe.txt').read_text() == 'after\\n'"]),
-            api_key_env=None, allow_remote=False, timeout=timeout, num_ctx=None, keep_alive="1m",
+            api_key_env=api_key_env, allow_remote=False, timeout=timeout, num_ctx=None, keep_alive="1m",
             report_file=None, role="workspace-self-test", task_label="workspace capability self-test",
             orchestrator_provider="unknown", orchestrator_model="unknown",
             input_price_per_million=None, output_price_per_million=None,
@@ -53,8 +53,9 @@ def main() -> int:
     parser.add_argument("--model", required=True)
     parser.add_argument("--protocol", choices=("auto", "ollama", "openai-compatible"), default="auto")
     parser.add_argument("--timeout", type=float, default=120.0)
+    parser.add_argument("--api-key-env", help="environment variable containing the provider key; the value is never printed")
     args = parser.parse_args()
-    print(json.dumps(self_test(args.endpoint, args.model, args.protocol, args.timeout), indent=2, sort_keys=True))
+    print(json.dumps(self_test(args.endpoint, args.model, args.protocol, args.timeout, args.api_key_env), indent=2, sort_keys=True))
     return 0
 
 
