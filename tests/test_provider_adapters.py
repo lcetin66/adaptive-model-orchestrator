@@ -95,6 +95,25 @@ class ProviderAdapterTests(unittest.TestCase):
             self.assertEqual(result["status"], "completed")
             self.assertEqual(result["changedFiles"], ["fixture.txt"])
 
+    def test_openai_compatible_loop_recovers_after_rejected_patch(self):
+        from scripts.provider_runner import run
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "fixture.txt").write_text("before\n", encoding="utf-8")
+            subprocess.run(["git", "add", "fixture.txt"], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=AMO", "-c", "user.email=amo@localhost", "commit", "-qm", "fixture"], cwd=root, check=True)
+            fixture_root = Path(__file__).parent / "fixtures" / "providers"
+            invalid_message = json.loads((fixture_root / "openai_tool_call_apply_patch_invalid.json").read_text(encoding="utf-8"))
+            valid_message = json.loads((fixture_root / "openai_tool_call_apply_patch.json").read_text(encoding="utf-8"))
+            test_message = json.loads((fixture_root / "openai_tool_call_run_test.json").read_text(encoding="utf-8"))
+            responses = [{"choices": [{"message": invalid_message}]}, {"choices": [{"message": valid_message}]}, {"choices": [{"message": test_message}]}]
+            args = SimpleNamespace(provider="openai-compatible", endpoint="http://127.0.0.1:1234", model="fixture-model", task="fixture", root=str(root), mode="workspace-agent", write_scope=["fixture.txt"], test_command=json.dumps(["python3", "-c", "from pathlib import Path; assert Path('fixture.txt').read_text() == 'after\\n'"]), api_key_env=None, allow_remote=False, timeout=5.0, health_file=str(root / "health.json"), force_probe=True, report_file=None, role="test", task_label="fixture", orchestrator_provider="test", orchestrator_model="test", input_price_per_million=None, output_price_per_million=None)
+            with patch("scripts.provider_runner.request_json", side_effect=responses):
+                result = run(args)
+            self.assertEqual(result["status"], "completed")
+            self.assertEqual(result["changedFiles"], ["fixture.txt"])
+
     def test_failed_or_noop_model_is_routed_proposal_only(self):
         registry = load(Path(tempfile.mkdtemp()) / "health.json")
         record(registry, "qwen3.5:4b", "ollama", "failed", "malformed-output")
