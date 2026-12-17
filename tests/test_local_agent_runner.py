@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from scripts.local_agent_runner import Workspace, _record_usage, chat_endpoint, compose_task, extract_text_patch, malformed_tool_call, model_limits, patch_paths, safe_path
+from scripts.local_agent_runner import Workspace, _record_usage, chat_endpoint, compose_task, extract_text_patch, malformed_tool_call, model_limits, normalize_unified_diff, patch_paths, safe_path
 
 
 class LocalAgentRunnerTests(unittest.TestCase):
@@ -54,6 +54,11 @@ class LocalAgentRunnerTests(unittest.TestCase):
         self.assertIn("+++ b/allowed.txt", extract_text_patch(patch) or "")
         self.assertIsNone(extract_text_patch("Here is a plan without a patch."))
 
+    def test_unified_diff_normalizer_removes_markdown_fence_and_prose(self):
+        text = "I made the change:\n```diff\n--- a/allowed.txt\n+++ b/allowed.txt\n@@ -1 +1 @@\n-old\n+new\n```\n"
+        normalized = normalize_unified_diff(text)
+        self.assertEqual(normalized, "--- a/allowed.txt\n+++ b/allowed.txt\n@@ -1 +1 @@\n-old\n+new\n")
+
     def test_model_limits_adapt_to_coding_model(self):
         self.assertEqual(model_limits("devstral-small-2:latest", "workspace-agent"), (12288, 120.0))
         self.assertEqual(model_limits("qwen2.5-coder:3b", "proposal"), (6144, 45.0))
@@ -99,6 +104,17 @@ class LocalAgentRunnerTests(unittest.TestCase):
             patch = "--- a/fixture.txt\n+++ b/fixture.txt\n@@ -1 +1 @@\n-before\n+after\n"
             self.assertIn("applied patch", workspace.call("apply_patch", {"patch": patch}))
             self.assertIn("already", workspace.call("apply_patch", {"patch": patch}))
+
+    def test_apply_patch_normalizes_fenced_patch_arguments(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            (root / "fixture.txt").write_text("before\n", encoding="utf-8")
+            subprocess.run(["git", "add", "fixture.txt"], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=AMO", "-c", "user.email=amo@localhost", "commit", "-qm", "fixture"], cwd=root, check=True)
+            fenced = "```diff\n--- a/fixture.txt\n+++ b/fixture.txt\n@@ -1 +1 @@\n-before\n+after\n```"
+            Workspace(root, {"fixture.txt"}, None).call("apply_patch", {"patch": fenced})
+            self.assertEqual((root / "fixture.txt").read_text(), "after\n")
 
     def test_strict_workspace_requires_patch_before_test_and_write(self):
         with tempfile.TemporaryDirectory() as directory:

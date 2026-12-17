@@ -148,13 +148,25 @@ def patch_paths(patch: str) -> set[str]:
     return paths
 
 
-def extract_text_patch(text: str) -> str | None:
-    """Extract only a fenced or complete unified diff from model text."""
-    fenced = re.search(r"```(?:diff|patch)?\s*(--- a/.*?\n\+\+\+ b/.*?)(?:```|$)", text, re.DOTALL)
-    candidate = fenced.group(1) if fenced else text[text.find("--- a/"):] if "--- a/" in text else ""
-    if "+++ b/" not in candidate:
+def normalize_unified_diff(text: str) -> str | None:
+    """Remove prose/fences while preserving a complete unified diff."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    start = re.search(r"(?m)^--- a/[^\n]+\n\+\+\+ b/[^\n]+\n", normalized)
+    if not start:
         return None
-    return candidate.strip() + "\n"
+    candidate = normalized[start.start():]
+    fence = re.search(r"(?m)^\s*```\s*$", candidate)
+    if fence:
+        candidate = candidate[:fence.start()]
+    candidate = candidate.strip() + "\n"
+    if "+++ b/" not in candidate or "@@" not in candidate:
+        return None
+    return candidate
+
+
+def extract_text_patch(text: str) -> str | None:
+    """Backward-compatible name for the shared unified-diff normalizer."""
+    return normalize_unified_diff(text)
 
 
 def model_limits(model: str, mode: str) -> tuple[int, float]:
@@ -209,7 +221,9 @@ class Workspace:
             path.write_text(content, encoding="utf-8")
             return f"wrote {relative_name(self.root, path)}"
         if name == "apply_patch":
-            patch = str(args.get("patch", ""))
+            patch = normalize_unified_diff(str(args.get("patch", "")))
+            if patch is None:
+                raise ValueError("patch is not a valid unified diff")
             patch_key = json.dumps(patch, ensure_ascii=False)
             if patch_key in self.applied_patches:
                 return "patch already processed; do not apply it again"
@@ -360,7 +374,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 result = {"status": "failed", "mode": args.mode, "patchMode": "proposal", "failureClass": "malformed-tool-call", "proposal": text, "changedFiles": [], "tests": [], "risks": ["model emitted JSON-like tool syntax as text; no tool was executed"], "toolCalls": tool_events, "nextStep": "fallback to a verified agent"}
                 _record_usage(args, usage_total, call_count, tool_events)
                 return result
-            if args.text_patch_fallback and args.mode == "workspace-agent":
+            if args.mode == "workspace-agent":
                 patch = extract_text_patch(str(message.get("content", "")))
                 if patch:
                     try:

@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Deutsch
 
-**Version: 1.1.8**
+**Version: 1.1.9**
 
 AMO ist ein provider-neutrales Skill-Paket, das je nach Aufgabenphase,
 Kontextkapazität, Qualitätsbedarf, Kosten und verfügbaren Werkzeugen das
@@ -87,6 +87,13 @@ v1.1-Regeln für Routing und Verifikation.
   zurückgegeben.
 - Parser-Tracebacks verlassen den Workspace-Selbsttest nicht mehr.
 - `workspaceAgentVerified` bleibt falsch, bis die vollständige Tool-Kette gelingt.
+
+## Änderungen in v1.1.9
+
+- Plain Unified Diffs sowie Markdown-`diff`/`patch`-Ausgaben werden normalisiert.
+- Dieselbe Normalisierung gilt für `apply_patch`-Argumente und den Text-Fallback.
+- Gültige Text-Diffs durchlaufen Scope-, `git apply --check`- und Test-Gates ohne
+  einen modellspezifischen Adapter.
 
 - Execution Contract und Verifikation des echten Git-Diffs
 - Plan-only-Ergebnisse werden als `no-op` statt als Erfolg behandelt
