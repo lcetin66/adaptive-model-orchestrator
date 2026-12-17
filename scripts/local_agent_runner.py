@@ -72,16 +72,21 @@ def load_context_files(paths: Sequence[str], max_bytes: int = MAX_CONTEXT_BYTES)
     return encoded[:max_bytes].decode("utf-8", errors="ignore")
 
 
-def compose_task(task: str, context_files: Sequence[str], max_context_bytes: int = MAX_CONTEXT_BYTES) -> str:
+def compose_task(task: str, context_files: Sequence[str], max_context_bytes: int = MAX_CONTEXT_BYTES, require_patch: bool = False) -> str:
     context = load_context_files(context_files, max_context_bytes)
     if not context:
         return task
+    contract = (
+        "The patch argument must be a complete unified diff, for example:\n"
+        "--- a/example.txt\n+++ b/example.txt\n@@ -1 +1 @@\n-old\n+new\n"
+        if require_patch else ""
+    )
     return (
         "You are a delegated local coding agent. Follow the host-provided "
         "project context and use workspace tools. For an existing-file change, "
         "prefer apply_patch; for a new file, use write_file. Do not return a "
         "plan-only answer. Use a tool call and run the configured test before "
-        "claiming completion.\n\n"
+        "claiming completion.\n" + contract + "\n"
         f"{context}\n\n## Assigned task\n{task}"
     )
 
@@ -110,7 +115,7 @@ def tool_schema() -> list[dict[str, Any]]:
     return [
         {"type": "function", "function": {"name": "read_file", "description": "Read a UTF-8 text file or a bounded line range inside the workspace.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "start_line": {"type": "integer", "minimum": 1}, "end_line": {"type": "integer", "minimum": 1}}, "required": ["path"]}}},
         {"type": "function", "function": {"name": "write_file", "description": "Write a UTF-8 text file inside the declared write scope.", "parameters": {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}}, "required": ["path", "content"]}}},
-        {"type": "function", "function": {"name": "apply_patch", "description": "Preferred for existing-file changes: apply one unified git diff restricted to the declared write scope.", "parameters": {"type": "object", "properties": {"patch": {"type": "string", "description": "Complete unified diff with --- a/ and +++ b/ paths."}}, "required": ["patch"], "additionalProperties": False}}},
+        {"type": "function", "function": {"name": "apply_patch", "description": "Apply one complete unified diff. The patch string MUST contain repository paths on lines beginning exactly with --- a/<path> and +++ b/<path>, followed by a valid @@ hunk. Never send prose, JSON, or a code snippet instead of the diff.", "parameters": {"type": "object", "properties": {"patch": {"type": "string", "description": "Complete unified diff, for example: --- a/example.txt\\n+++ b/example.txt\\n@@ -1 +1 @@\\n-old\\n+new\\n"}}, "required": ["patch"], "additionalProperties": False}}},
         {"type": "function", "function": {"name": "run_test", "description": "Run the primary agent's preconfigured test command.", "parameters": {"type": "object", "properties": {}, "additionalProperties": False}}},
     ]
 
@@ -288,7 +293,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     num_ctx = args.num_ctx or default_ctx
     timeout = min(args.timeout or default_timeout, default_timeout)
     context_budget = min(MAX_CONTEXT_BYTES, max(16 * 1024, num_ctx * 4))
-    messages: list[dict[str, Any]] = [{"role": "user", "content": compose_task(args.task, args.context_file, context_budget)}]
+    messages: list[dict[str, Any]] = [{"role": "user", "content": compose_task(args.task, args.context_file, context_budget, getattr(args, "require_patch", False))}]
     headers = {}
     if args.api_key_env and os.getenv(args.api_key_env):
         headers["Authorization"] = f"Bearer {os.environ[args.api_key_env]}"
