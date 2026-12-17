@@ -282,6 +282,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     usage_total = {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}
     call_count = 0
     tool_events: list[dict[str, str]] = []
+    failed_calls: dict[str, int] = {}
     for _ in range(MAX_TOOL_ROUNDS):
         if protocol == "ollama":
             payload = {"model": args.model, "messages": messages, "stream": False, "keep_alive": args.keep_alive}
@@ -359,16 +360,27 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             name = function.get("name")
             raw_arguments = function.get("arguments", {})
             arguments = json.loads(raw_arguments) if isinstance(raw_arguments, str) else raw_arguments
+            call_key = json.dumps({"name": str(name), "arguments": arguments}, sort_keys=True, ensure_ascii=False)
             try:
                 output = workspace.call(str(name), arguments)
                 tool_events.append({"name": str(name), "status": "ok"})
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 output = f"tool error: {error}"
                 tool_events.append({"name": str(name), "status": "error"})
+                failed_calls[call_key] = failed_calls.get(call_key, 0) + 1
+                if failed_calls[call_key] >= 2:
+                    result = {"status": "failed", "mode": args.mode, "model": args.model, "failureClass": "repeated-tool-error", "reason": f"tool call repeated after error: {name}", "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "toolCalls": tool_events, "nextStep": "fallback to a verified agent"}
+                    _record_usage(args, usage_total, call_count, tool_events, "failed", "repeated-tool-error")
+                    return result
             if protocol == "ollama":
                 messages.append({"role": "tool", "content": output})
             else:
                 messages.append({"role": "tool", "tool_call_id": call.get("id", ""), "content": output})
+        actual = changed_files(root) - baseline
+        if actual and workspace.tested_files == actual:
+            result = {"status": "completed", "mode": args.mode, "model": args.model, "patchMode": "workspace-agent", "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "toolCalls": tool_events, "nextStep": "primary review"}
+            _record_usage(args, usage_total, call_count, tool_events, "completed")
+            return result
     actual = changed_files(root) - baseline
     if actual and workspace.test_command:
         try:
