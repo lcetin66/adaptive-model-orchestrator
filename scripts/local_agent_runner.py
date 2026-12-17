@@ -26,12 +26,15 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Final
 from urllib.parse import urlparse
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 try:
     from usage_report import cost_for, extract_usage, write_report
+    from provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError
 except ModuleNotFoundError:
     from scripts.usage_report import cost_for, extract_usage, write_report
+    from scripts.provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError
 
 MAX_BODY_BYTES: Final = 2 * 1024 * 1024
 MAX_FILE_BYTES: Final = 512 * 1024
@@ -207,13 +210,25 @@ class Workspace:
 def request_json(url: str, payload: Mapping[str, Any], headers: Mapping[str, str], timeout: float) -> Mapping[str, Any]:
     encoded = json.dumps(payload).encode("utf-8")
     request = Request(url, data=encoded, headers={"Content-Type": "application/json", **headers}, method="POST")
-    with urlopen(request, timeout=timeout) as response:  # noqa: S310
-        body = response.read(MAX_BODY_BYTES + 1)
+    try:
+        with urlopen(request, timeout=timeout) as response:  # noqa: S310
+            body = response.read(MAX_BODY_BYTES + 1)
+    except TimeoutError as error:
+        raise ProviderTimeoutError(str(error)) from error
+    except HTTPError as error:
+        raise ProviderResponseError(f"HTTP {error.code}: {error.reason}") from error
+    except URLError as error:
+        raise ProviderConnectionError(str(error.reason)) from error
+    except OSError as error:
+        raise ProviderConnectionError(str(error)) from error
     if len(body) > MAX_BODY_BYTES:
-        raise ValueError("server response exceeds the 2 MiB safety limit")
-    value = json.loads(body.decode("utf-8"))
+        raise ProviderResponseError("server response exceeds the 2 MiB safety limit")
+    try:
+        value = json.loads(body.decode("utf-8"))
+    except json.JSONDecodeError as error:
+        raise ProviderResponseError(f"invalid JSON response: {error}") from error
     if not isinstance(value, Mapping):
-        raise ValueError("server response must be a JSON object")
+        raise ProviderResponseError("server response must be a JSON object")
     return value
 
 
@@ -272,11 +287,11 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 payload["tool_choice"] = "auto"
         try:
             response = request_json(endpoint, payload, headers, timeout)
-        except TimeoutError as error:
+        except (TimeoutError, ProviderTimeoutError) as error:
             usage_unknown = {"inputTokens": None, "outputTokens": None, "totalTokens": None}
             _record_usage(args, usage_unknown, call_count, tool_events, "timeout", str(error))
             return {"status": "timeout", "mode": args.mode, "model": args.model, "failureClass": "timeout", "reason": str(error), "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "toolCalls": tool_events}
-        except (OSError, ValueError, json.JSONDecodeError) as error:
+        except (ProviderConnectionError, ProviderResponseError, OSError, ValueError, json.JSONDecodeError) as error:
             usage_unknown = {"inputTokens": None, "outputTokens": None, "totalTokens": None}
             _record_usage(args, usage_unknown, call_count, tool_events, "failed", str(error))
             return {"status": "failed", "mode": args.mode, "model": args.model, "failureClass": "connection-or-response-error", "reason": str(error), "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "toolCalls": tool_events}

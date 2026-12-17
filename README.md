@@ -1,6 +1,6 @@
 # 🧠 AMO - Adaptive Model Orchestrator
 
-**Version: 1.1.4**
+**Version: 1.1.5**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -165,6 +165,16 @@ requires an explicit `--force-probe` to retest a rejected model.
   and `run_test`.
 - Keeps workspace-agent verification false unless all required tools pass the
   self-test; capability listing alone is not treated as proof.
+
+## v1.1.5 Changes
+
+- Adds a separate, generalizable LM Studio provider adapter.
+- Keeps Ollama and OpenAI-compatible message transformations independent.
+- Adds stable provider connection, timeout, response, and tool-call errors.
+- Makes the workspace self-test temporary, generic, and independent of project
+  or model names.
+- Keeps test models and projects in test/runtime fixtures rather than core
+  routing behavior.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and

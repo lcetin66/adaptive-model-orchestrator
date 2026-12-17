@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.1.4
+version: 1.1.5
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -137,6 +137,12 @@ explicit failure status. Run `scripts/workspace_self_test.py` when a provider
 must be verified for real `read_file`, `apply_patch`, and `run_test` access.
 Capability listing alone never grants workspace-agent status; a failed
 self-test remains `workspaceAgentVerified: false`.
+
+In v1.1.5, provider transport differences stay behind the adapter layer.
+Ollama, OpenAI-compatible servers, and LM Studio have independent message
+transformations, and provider failures use stable error classes. The workspace
+self-test uses a temporary generic fixture and does not depend on a project or
+model name.
 
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.

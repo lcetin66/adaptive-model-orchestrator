@@ -76,6 +76,20 @@ class OpenAICompatibleAdapter(Adapter):
         return ParsedResponse(str(message.get("content", "") or ""), calls)
 
 
+class LMStudioAdapter(OpenAICompatibleAdapter):
+    """LM Studio's local OpenAI-compatible chat transport."""
+
+    name = "lm-studio"
+
+    def endpoint(self, base_url: str, model: str) -> str:
+        return super().endpoint(base_url, model)
+
+    def payload(self, model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> dict[str, Any]:
+        # Keep LM Studio's wire format isolated even though it currently
+        # follows OpenAI-compatible chat completions.
+        return super().payload(model, messages, tools)
+
+
 class OllamaAdapter(OpenAICompatibleAdapter):
     name = "ollama"
 
@@ -173,7 +187,7 @@ class GeminiAdapter(Adapter):
 
 
 def adapter(name: str) -> Adapter:
-    values = {"ollama": OllamaAdapter(), "openai-compatible": OpenAICompatibleAdapter(), "anthropic": AnthropicAdapter(), "gemini": GeminiAdapter()}
+    values = {"ollama": OllamaAdapter(), "openai-compatible": OpenAICompatibleAdapter(), "lm-studio": LMStudioAdapter(), "anthropic": AnthropicAdapter(), "gemini": GeminiAdapter()}
     if name not in values:
         raise ValueError(f"unsupported transport adapter: {name}")
     return values[name]
