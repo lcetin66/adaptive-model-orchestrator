@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.2.0
+version: 1.3.0
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -44,6 +44,12 @@ their observed purposes, hardware-fit recommendations, and the approval-gated
 routing plan. If the user selects `cloud-only`, do not route to local models;
 apply the same task-role, capability, cost, quota, and verification rules to
 the user-approved hosted providers.
+
+Use `scripts/model_capabilities.py --registry-file .amo/model-capabilities.json`
+to scan local models into capability categories. Add `--verify-workspace` for
+coding work that may use local execution. Route from the registry rather than
+asking the user to know model names; an unverified coder remains `patch-coder`
+or `planning/review`, never `workspace-coder`.
 
 For detailed provider checks, read [references/local-models.md](references/local-models.md). For provider-specific installation or loading, read [references/provider-adapters.md](references/provider-adapters.md).
 For provider credentials and trust boundaries, read [references/provider-credentials.md](references/provider-credentials.md). For quota and user consent, read [references/quota-and-consent.md](references/quota-and-consent.md).
@@ -177,6 +183,10 @@ diffs, and JSON patch values are detected and normalized into the shared tool
 loop. A model that cannot produce tool calls can use `patch-text`; capability
 is still proven only by `read_file → apply_patch → run_test`, and each model's
 patch, apply, test, and workspace verification status is recorded separately.
+
+In v1.3.0, local models are classified and stored in a capability registry.
+Routing can select workspace-coder, patch-coder, planning/review, embedding,
+or general-chat models from evidence instead of manual model names.
 
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.

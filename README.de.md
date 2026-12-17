@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Deutsch
 
-**Version: 1.2.0**
+**Version: 1.3.0**
 
 AMO ist ein provider-neutrales Skill-Paket, das je nach Aufgabenphase,
 Kontextkapazität, Qualitätsbedarf, Kosten und verfügbaren Werkzeugen das
@@ -104,6 +104,16 @@ v1.1-Regeln für Routing und Verifikation.
   getrennt protokolliert.
 - Ein Vergleichshelfer für direkte Ollama- und AMO-Aufrufe mit Rohantworten
   wurde ergänzt.
+- Lokale Modelle werden automatisch in einer Capability-Registry erfasst und
+  ohne manuelle Modellnamenauswahl nach Aufgabenkategorie geroutet.
+
+## Änderungen in v1.3.0
+
+- Eine persistente lokale Capability-Registry wurde ergänzt.
+- Modelle werden anhand von Evidenz als Workspace-Coder, Patch-Coder,
+  Planning/Review, Embedding oder General-Chat klassifiziert.
+- Aufgaben werden ohne manuelle Modellnamenauswahl aus der Registry geroutet.
+- Workspace-Coder bleibt an den echten Selbsttest gebunden.
 
 - Execution Contract und Verifikation des echten Git-Diffs
 - Plan-only-Ergebnisse werden als `no-op` statt als Erfolg behandelt

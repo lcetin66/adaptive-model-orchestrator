@@ -18,9 +18,11 @@ from urllib.request import Request, urlopen
 try:
     from capacity_report import memory_bytes
     from model_health import load, route
+    from model_capabilities import scan_ollama, select_model
 except ModuleNotFoundError:
     from scripts.capacity_report import memory_bytes
     from scripts.model_health import load, route
+    from scripts.model_capabilities import scan_ollama, select_model
 
 
 def get_json(url: str, timeout: float = 2.0) -> dict[str, Any] | None:
@@ -110,6 +112,9 @@ def cloud_plan(providers: list[str]) -> list[dict[str, str]]:
 def inventory(args: argparse.Namespace) -> dict[str, Any]:
     memory = memory_bytes()
     local = [] if args.mode == "cloud-only" else ollama_models(args.ollama_url)
+    capability_registry = []
+    if args.verify_local_capabilities and args.mode != "cloud-only":
+        capability_registry = scan_ollama(args.ollama_url, verify_workspace=args.verify_workspace, timeout=args.probe_timeout)
     if args.openai_url and args.mode != "local-only":
         local.extend(compatible_models(args.openai_url, args.openai_provider))
     providers = [item.strip() for item in args.cloud_providers.split(",") if item.strip()]
@@ -118,12 +123,18 @@ def inventory(args: argparse.Namespace) -> dict[str, Any]:
         "platform": platform.platform(),
         "physicalMemoryBytes": memory,
         "localModels": local,
+        "capabilityRegistry": capability_registry,
         "cloudProviders": providers,
         "routingPlan": cloud_plan(providers) if args.mode == "cloud-only" else [],
         "recommendations": [] if local or args.mode == "cloud-only" else local_recommendations(memory),
         "requiresUserApproval": True,
         "actionsTaken": [],
+        "automaticRouting": {},
     }
+    records = capability_registry or [{"model": item.get("model"), "categories": purpose(str(item.get("model", "")), item.get("capabilities", []))} for item in local]
+    for task in args.route_task:
+        choice = select_model(records, task)
+        result["automaticRouting"][task] = choice or {"category": "unavailable", "reason": "no capable local model was verified"}
     if args.mode == "local-only" and not local:
         result["recommendations"] = local_recommendations(memory)
         result["nextQuestion"] = "No local model was found. Which recommended model may be installed after capacity and cost confirmation?"
@@ -141,6 +152,10 @@ def main() -> int:
     parser.add_argument("--openai-url", default=os.getenv("LOCAL_OPENAI_BASE_URL", ""))
     parser.add_argument("--openai-provider", default="openai-compatible-local")
     parser.add_argument("--cloud-providers", default=os.getenv("AMO_CLOUD_PROVIDERS", ""))
+    parser.add_argument("--verify-local-capabilities", action="store_true", help="probe patch output for discovered local models")
+    parser.add_argument("--verify-workspace", action="store_true", help="run the temporary workspace self-test for patch-capable models")
+    parser.add_argument("--probe-timeout", type=float, default=120.0)
+    parser.add_argument("--route-task", action="append", default=[], help="task text to route automatically from the capability registry")
     args = parser.parse_args()
     print(json.dumps(inventory(args), indent=2, sort_keys=True))
     return 0
