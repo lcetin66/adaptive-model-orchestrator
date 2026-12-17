@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Deutsch
 
-**Version: 1.1.5**
+**Version: 1.1.6**
 
 AMO ist ein provider-neutrales Skill-Paket, das je nach Aufgabenphase,
 Kontextkapazität, Qualitätsbedarf, Kosten und verfügbaren Werkzeugen das
@@ -62,6 +62,14 @@ v1.1-Regeln für Routing und Verifikation.
 - Testmodelle und Projekte bleiben außerhalb des Kern-Routings.
 - Wiederholte OpenAI-kompatible Patch-Aufrufe sind idempotent; ein getesteter
   letzter Patch bleibt auch beim Erreichen des Round-Limits erhalten.
+
+## Änderungen in v1.1.6
+
+- Der gemeinsame OpenAI-kompatible Loop wurde mit authentifiziertem Jan-Verkehr
+  verifiziert.
+- Die `/v1`-Endpoint-Normalisierung lokaler Server wurde korrigiert.
+- Der Self-Test `read_file → apply_patch → run_test` ist strikt.
+- Fixtures für JSON-String-Argumente und abgelehnte Patch-Recovery wurden ergänzt.
 
 - Execution Contract und Verifikation des echten Git-Diffs
 - Plan-only-Ergebnisse werden als `no-op` statt als Erfolg behandelt

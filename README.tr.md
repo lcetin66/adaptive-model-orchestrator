@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.5**
+**Sürüm: 1.1.6**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -85,6 +85,13 @@ adapter’ı üzerinden kullanılır.
 - Test modelleri ve projeleri çekirdek yönlendirme davranışından ayrıldı.
 - OpenAI-compatible döngüde tekrarlanan patch çağrıları idempotent hale getirildi;
   round limitinde test edilmiş son patch korunur.
+
+## v1.1.6 değişiklikleri
+
+- Ortak OpenAI-compatible döngü gerçek kimlik doğrulamalı Jan trafiğiyle doğrulandı.
+- Yerel OpenAI-compatible sunucularda `/v1` endpoint normalizasyonu düzeltildi.
+- `read_file → apply_patch → run_test` self-test zinciri katılaştırıldı.
+- JSON-string argüman ve reddedilen patch recovery fixture’ları eklendi.
 
 ## Dil dosyaları
 

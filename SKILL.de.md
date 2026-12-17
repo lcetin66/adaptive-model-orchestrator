@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Deutsch
 
-**Version: 1.1.5**
+**Version: 1.1.6**
 
 Im OpenAI-kompatiblen Loop werden wiederholte Patches nicht erneut angewendet;
 ein verifizierter letzter Patch bleibt beim Round-Limit erhalten.
