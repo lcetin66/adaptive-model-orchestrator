@@ -18,6 +18,21 @@ from scripts.provider_errors import ProviderConnectionError, ProviderResponseErr
 
 
 class ProviderAdapterTests(unittest.TestCase):
+    def test_openai_fixture_preserves_tool_loop_messages(self):
+        fixture_root = Path(__file__).parent / "fixtures" / "providers"
+        assistant = json.loads((fixture_root / "openai_tool_call_read_file.json").read_text(encoding="utf-8"))
+        transport = adapter("openai-compatible")
+        parsed = transport.parse({"choices": [{"message": assistant}]})
+        self.assertEqual(parsed.calls[0].call_id, "fixture-call-read-1")
+        self.assertEqual(parsed.calls[0].name, "read_file")
+        self.assertEqual(parsed.calls[0].arguments, {"path": "example.txt"})
+        messages = [{"role": "user", "content": "inspect"}, {"role": "assistant", "content": "", "tool_calls": [{"id": parsed.calls[0].call_id, "name": parsed.calls[0].name, "arguments": parsed.calls[0].arguments}]}]
+        transport.tool_result(messages, parsed.calls[0], "fixture contents")
+        payload = transport.payload("fixture-model", messages, [])
+        self.assertEqual(payload["messages"][1]["tool_calls"][0]["function"]["name"], "read_file")
+        self.assertEqual(payload["messages"][2]["role"], "tool")
+        self.assertEqual(payload["messages"][2]["tool_call_id"], "fixture-call-read-1")
+
     def test_ollama_tool_call_is_normalized(self):
         result = adapter("ollama").parse({"message": {"content": "", "tool_calls": [{"function": {"name": "read_file", "arguments": {"path": "a.txt"}}}]}})
         self.assertEqual(result.calls[0].name, "read_file")
@@ -67,10 +82,12 @@ class ProviderAdapterTests(unittest.TestCase):
             (root / "fixture.txt").write_text("before\n", encoding="utf-8")
             subprocess.run(["git", "add", "fixture.txt"], cwd=root, check=True)
             subprocess.run(["git", "-c", "user.name=AMO", "-c", "user.email=amo@localhost", "commit", "-qm", "fixture"], cwd=root, check=True)
-            patch_text = "--- a/fixture.txt\n+++ b/fixture.txt\n@@ -1 +1 @@\n-before\n+after\n"
+            fixture_root = Path(__file__).parent / "fixtures" / "providers"
+            apply_message = json.loads((fixture_root / "openai_tool_call_apply_patch.json").read_text(encoding="utf-8"))
+            test_message = json.loads((fixture_root / "openai_tool_call_run_test.json").read_text(encoding="utf-8"))
             responses = [
-                {"choices": [{"message": {"content": "", "tool_calls": [{"id": "p1", "function": {"name": "apply_patch", "arguments": json.dumps({"patch": patch_text})}}]}}]},
-                {"choices": [{"message": {"content": "", "tool_calls": [{"id": "t1", "function": {"name": "run_test", "arguments": "{}"}}]}}]},
+                {"choices": [{"message": apply_message}]},
+                {"choices": [{"message": test_message}]},
             ]
             args = SimpleNamespace(provider="openai-compatible", endpoint="http://127.0.0.1:1234", model="fixture-model", task="fixture", root=str(root), mode="workspace-agent", write_scope=["fixture.txt"], test_command=json.dumps(["python3", "-c", "from pathlib import Path; assert Path('fixture.txt').read_text() == 'after\\n'"]), api_key_env=None, allow_remote=False, timeout=5.0, health_file=str(root / "health.json"), force_probe=True, report_file=None, role="test", task_label="fixture", orchestrator_provider="test", orchestrator_model="test", input_price_per_million=None, output_price_per_million=None)
             with patch("scripts.provider_runner.request_json", side_effect=responses):

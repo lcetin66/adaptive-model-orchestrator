@@ -1,0 +1,13 @@
+{
+  "role": "assistant",
+  "tool_calls": [
+    {
+      "type": "function",
+      "function": {
+        "name": "run_test",
+        "arguments": "{}"
+      },
+      "id": "fixture-call-test-1"
+    }
+  ]
+}

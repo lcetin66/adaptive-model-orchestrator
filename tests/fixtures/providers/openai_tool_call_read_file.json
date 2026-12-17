@@ -1,0 +1,13 @@
+{
+  "role": "assistant",
+  "tool_calls": [
+    {
+      "type": "function",
+      "function": {
+        "name": "read_file",
+        "arguments": "{\"path\":\"example.txt\"}"
+      },
+      "id": "fixture-call-read-1"
+    }
+  ]
+}

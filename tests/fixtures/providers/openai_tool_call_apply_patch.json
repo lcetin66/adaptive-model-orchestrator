@@ -1,0 +1,13 @@
+{
+  "role": "assistant",
+  "tool_calls": [
+    {
+      "type": "function",
+      "function": {
+        "name": "apply_patch",
+        "arguments": "{\"patch\":\"--- a/fixture.txt\\n+++ b/fixture.txt\\n@@ -1 +1 @@\\n-before\\n+after\\n\"}"
+      },
+      "id": "fixture-call-patch-1"
+    }
+  ]
+}
