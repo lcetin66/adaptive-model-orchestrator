@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from scripts.local_agent_runner import Workspace, _record_usage, compose_task, extract_text_patch, malformed_tool_call, model_limits, patch_paths, safe_path
+from scripts.local_agent_runner import Workspace, _record_usage, chat_endpoint, compose_task, extract_text_patch, malformed_tool_call, model_limits, patch_paths, safe_path
 
 
 class LocalAgentRunnerTests(unittest.TestCase):
@@ -57,6 +57,10 @@ class LocalAgentRunnerTests(unittest.TestCase):
     def test_model_limits_adapt_to_coding_model(self):
         self.assertEqual(model_limits("devstral-small-2:latest", "workspace-agent"), (12288, 120.0))
         self.assertEqual(model_limits("qwen2.5-coder:3b", "proposal"), (6144, 45.0))
+
+    def test_openai_chat_endpoint_does_not_duplicate_v1(self):
+        self.assertEqual(chat_endpoint("http://127.0.0.1:1337/v1", "openai-compatible"), "http://127.0.0.1:1337/v1/chat/completions")
+        self.assertEqual(chat_endpoint("http://127.0.0.1:1234", "openai-compatible"), "http://127.0.0.1:1234/v1/chat/completions")
 
     def test_json_like_tool_text_is_malformed(self):
         self.assertTrue(malformed_tool_call('{"name":"apply_patch","arguments":{"patch":"..."}}'))
