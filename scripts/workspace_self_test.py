@@ -40,6 +40,7 @@ def self_test(endpoint: str, model: str, protocol: str, timeout: float, api_key_
             orchestrator_provider="unknown", orchestrator_model="unknown",
             input_price_per_million=None, output_price_per_million=None,
             text_patch_fallback=False,
+            require_patch=True,
         )
         result = run(args)
         events = {item.get("name") for item in result.get("toolCalls", []) if item.get("status") == "ok"}

@@ -100,6 +100,15 @@ class LocalAgentRunnerTests(unittest.TestCase):
             self.assertIn("applied patch", workspace.call("apply_patch", {"patch": patch}))
             self.assertIn("already", workspace.call("apply_patch", {"patch": patch}))
 
+    def test_strict_workspace_requires_patch_before_test_and_write(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workspace = Workspace(root, {"fixture.txt"}, ["true"], set(), require_patch=True)
+            with self.assertRaises(ValueError):
+                workspace.call("write_file", {"path": "fixture.txt", "content": "x"})
+            with self.assertRaises(ValueError):
+                workspace.call("run_test", {})
+
 
 if __name__ == "__main__":
     unittest.main()

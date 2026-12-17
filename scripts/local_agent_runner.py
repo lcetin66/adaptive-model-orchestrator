@@ -166,13 +166,15 @@ def malformed_tool_call(text: str) -> bool:
 
 
 class Workspace:
-    def __init__(self, root: Path, scope: set[str], test_command: list[str] | None, baseline: set[str] | None = None) -> None:
+    def __init__(self, root: Path, scope: set[str], test_command: list[str] | None, baseline: set[str] | None = None, require_patch: bool = False) -> None:
         self.root = root.resolve()
         self.scope = scope
         self.test_command = test_command
         self.baseline = baseline or set()
         self.tested_files: set[str] | None = None
         self.applied_patches: set[str] = set()
+        self.require_patch = require_patch
+        self.patch_applied = False
 
     def call(self, name: str, args: Mapping[str, Any]) -> str:
         if name == "read_file":
@@ -190,6 +192,8 @@ class Workspace:
             lines = text.splitlines()
             return "\n".join(f"{index}: {lines[index - 1]}" for index in range(start, min(end, len(lines)) + 1))
         if name == "write_file":
+            if self.require_patch:
+                raise ValueError("write_file is disabled; self-test requires apply_patch")
             path = allowed_path(self.root, str(args.get("path", "")), self.scope)
             content = str(args.get("content", ""))
             if len(content.encode("utf-8")) > MAX_FILE_BYTES:
@@ -214,10 +218,13 @@ class Workspace:
                 raise ValueError(f"patch rejected: {check.stderr.strip()[:500]}")
             subprocess.run(["git", "apply", "--whitespace=error"], input=patch, text=True, cwd=self.root, capture_output=True, check=True)
             self.applied_patches.add(patch_key)
+            self.patch_applied = True
             return f"applied patch to {', '.join(sorted(paths))}"
         if name == "run_test":
             if not self.test_command:
                 raise ValueError("no primary test command was configured")
+            if self.require_patch and not self.patch_applied:
+                raise ValueError("run_test requires a successful apply_patch")
             result = subprocess.run(self.test_command, cwd=self.root, capture_output=True, text=True, timeout=120, check=False)
             output = (result.stdout + result.stderr)[-4000:]
             if result.returncode:
@@ -272,7 +279,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     if command is not None and (not isinstance(command, list) or not all(isinstance(item, str) for item in command)):
         raise ValueError("test-command must be a JSON string array")
     baseline = changed_files(root)
-    workspace = Workspace(root, scope, command, baseline)
+    workspace = Workspace(root, scope, command, baseline, getattr(args, "require_patch", False))
     protocol = args.protocol
     if protocol == "auto":
         protocol = "ollama" if "/api" in args.endpoint else "openai-compatible"
@@ -373,7 +380,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 tool_events.append({"name": str(name), "status": "ok"})
             except (OSError, ValueError, subprocess.SubprocessError) as error:
                 output = f"tool error: {error}"
-                tool_events.append({"name": str(name), "status": "error"})
+                tool_events.append({"name": str(name), "status": "error", "error": str(error)[:500]})
                 failed_calls[call_key] = failed_calls.get(call_key, 0) + 1
                 if failed_calls[call_key] >= 2:
                     result = {"status": "failed", "mode": args.mode, "model": args.model, "failureClass": "repeated-tool-error", "reason": f"tool call repeated after error: {name}", "changedFiles": sorted(changed_files(root) - baseline), "tests": [], "toolCalls": tool_events, "nextStep": "fallback to a verified agent"}
@@ -437,6 +444,7 @@ def main() -> int:
     parser.add_argument("--input-price-per-million", type=float)
     parser.add_argument("--output-price-per-million", type=float)
     parser.add_argument("--text-patch-fallback", action="store_true", help="Opt-in: validate and apply a unified patch found in model text.")
+    parser.add_argument("--require-patch", action="store_true", help="Require apply_patch before permitting write-free workspace test execution.")
     args = parser.parse_args()
     try:
         print(json.dumps(run(args), indent=2, sort_keys=True))
