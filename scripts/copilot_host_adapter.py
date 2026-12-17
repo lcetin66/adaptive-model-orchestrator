@@ -12,7 +12,10 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
-from local_agent_runner import Workspace
+if __package__:
+    from .local_agent_runner import Workspace
+else:
+    from local_agent_runner import Workspace
 
 
 def serve(stdin: TextIO, stdout: TextIO, workspace: Workspace) -> int:

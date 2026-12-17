@@ -17,12 +17,12 @@ from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
 
-try:
+if __package__:
+    from .model_formats import parse_auto
+    from .workspace_self_test import self_test
+else:
     from model_formats import parse_auto
     from workspace_self_test import self_test
-except ModuleNotFoundError:
-    from scripts.model_formats import parse_auto
-    from scripts.workspace_self_test import self_test
 
 
 def _get_json(url: str, timeout: float) -> dict[str, Any]:

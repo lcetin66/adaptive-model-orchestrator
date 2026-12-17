@@ -17,14 +17,14 @@ from dataclasses import dataclass
 from typing import Any, Callable
 from xml.etree import ElementTree
 
-try:
+if __package__:
+    from .provider_adapters import ParsedResponse, ToolCall
+    from .provider_errors import ProviderToolCallError
+    from .patch_normalizer import normalize_unified_diff, strip_code_fence
+else:
     from provider_adapters import ParsedResponse, ToolCall
     from provider_errors import ProviderToolCallError
     from patch_normalizer import normalize_unified_diff, strip_code_fence
-except ModuleNotFoundError:
-    from scripts.provider_adapters import ParsedResponse, ToolCall
-    from scripts.provider_errors import ProviderToolCallError
-    from scripts.patch_normalizer import normalize_unified_diff, strip_code_fence
 
 _TOOLS = {"read_file", "write_file", "apply_patch", "run_test"}
 

@@ -15,14 +15,14 @@ from typing import Any
 from urllib.error import URLError
 from urllib.request import Request, urlopen
 
-try:
+if __package__:
+    from .capacity_report import memory_bytes
+    from .model_health import load, route
+    from .model_capabilities import scan_ollama, select_model
+else:
     from capacity_report import memory_bytes
     from model_health import load, route
     from model_capabilities import scan_ollama, select_model
-except ModuleNotFoundError:
-    from scripts.capacity_report import memory_bytes
-    from scripts.model_health import load, route
-    from scripts.model_capabilities import scan_ollama, select_model
 
 
 def get_json(url: str, timeout: float = 2.0) -> dict[str, Any] | None:

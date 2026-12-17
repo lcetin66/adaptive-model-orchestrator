@@ -18,10 +18,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.request import Request, urlopen
 
-try:
+if __package__:
+    from .local_agent_runner import run, tool_schema
+else:
     from local_agent_runner import run, tool_schema
-except ModuleNotFoundError:
-    from scripts.local_agent_runner import run, tool_schema
 
 DEFAULT_MODELS = (
     "qwen3-coder:30b",

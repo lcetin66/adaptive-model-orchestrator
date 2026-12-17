@@ -29,16 +29,16 @@ from urllib.parse import urlparse
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-try:
+if __package__:
+    from .usage_report import cost_for, extract_usage, write_report
+    from .provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError, ProviderToolCallError
+    from .model_formats import parse_auto, parse_model_text
+    from .patch_normalizer import normalize_unified_diff
+else:
     from usage_report import cost_for, extract_usage, write_report
     from provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError, ProviderToolCallError
     from model_formats import parse_auto, parse_model_text
     from patch_normalizer import normalize_unified_diff
-except ModuleNotFoundError:
-    from scripts.usage_report import cost_for, extract_usage, write_report
-    from scripts.provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError, ProviderToolCallError
-    from scripts.model_formats import parse_auto, parse_model_text
-    from scripts.patch_normalizer import normalize_unified_diff
 
 MAX_BODY_BYTES: Final = 2 * 1024 * 1024
 MAX_FILE_BYTES: Final = 512 * 1024

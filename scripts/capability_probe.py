@@ -73,7 +73,10 @@ def main() -> int:
     args = parser.parse_args()
     result = probe(args.base_url, args.model, args.timeout, args.protocol)
     if args.workspace_self_test and result.get("modelAvailable") and args.model:
-        from workspace_self_test import self_test
+        if __package__:
+            from .workspace_self_test import self_test
+        else:
+            from workspace_self_test import self_test
         result["workspaceSelfTest"] = self_test(args.base_url, args.model, args.protocol, max(args.timeout, 30.0))
         result["workspaceAgentVerified"] = bool(result["workspaceSelfTest"].get("workspaceAgentVerified"))
         result["toolAccess"] = result["workspaceAgentVerified"]
