@@ -14,12 +14,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-try:
+if __package__:
+    from .local_agent_runner import run
+    from .provider_errors import ProviderError
+else:
     from local_agent_runner import run
     from provider_errors import ProviderError
-except ModuleNotFoundError:
-    from scripts.local_agent_runner import run
-    from scripts.provider_errors import ProviderError
 
 
 REQUIRED_TOOLS = {"read_file", "apply_patch", "run_test"}
@@ -34,7 +34,7 @@ def self_test(endpoint: str, model: str, protocol: str, timeout: float, api_key_
         subprocess.run(["git", "-c", "user.name=AMO Self Test", "-c", "user.email=amo-self-test@localhost", "commit", "-qm", "baseline"], cwd=root, check=True)
         args = SimpleNamespace(
             endpoint=endpoint, protocol=protocol, model=model,
-            task="Read probe.txt, then use apply_patch with a complete unified diff to change it from before to after, then run_test. Do not use write_file and do not create other files.",
+            task="probe.txt currently contains exactly one line: before. Read probe.txt, then use apply_patch with a complete unified diff to change it to exactly one line: after, then run_test. Do not use write_file and do not create other files.",
             context_file=[], root=str(root), mode="workspace-agent", write_scope=["probe.txt"],
             test_command=json.dumps(["python3", "-c", "from pathlib import Path; assert Path('probe.txt').read_text() == 'after\\n'"]),
             api_key_env=api_key_env, allow_remote=False, timeout=timeout, num_ctx=None, keep_alive="1m",

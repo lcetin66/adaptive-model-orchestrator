@@ -13,18 +13,18 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-try:
+if __package__:
+    from .local_agent_runner import MAX_TOOL_ROUNDS, Workspace, local_endpoint, request_json, tool_schema, changed_files
+    from .provider_adapters import adapter
+    from .usage_report import cost_for, extract_usage, write_report
+    from .provider_errors import ProviderError
+    from .model_formats import parse_auto, parse_model_text
+else:
     from local_agent_runner import MAX_TOOL_ROUNDS, Workspace, local_endpoint, request_json, tool_schema, changed_files
     from provider_adapters import adapter
     from usage_report import cost_for, extract_usage, write_report
     from provider_errors import ProviderError
     from model_formats import parse_auto, parse_model_text
-except ModuleNotFoundError:
-    from scripts.local_agent_runner import MAX_TOOL_ROUNDS, Workspace, local_endpoint, request_json, tool_schema, changed_files
-    from scripts.provider_adapters import adapter
-    from scripts.usage_report import cost_for, extract_usage, write_report
-    from scripts.provider_errors import ProviderError
-    from scripts.model_formats import parse_auto, parse_model_text
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -36,7 +36,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     if not health_path.is_absolute():
         health_path = root / health_path
     if args.mode == "workspace-agent" and not args.force_probe:
-        from model_health import load, route
+        if __package__:
+            from .model_health import load, route
+        else:
+            from model_health import load, route
         health = route(load(health_path), args.model)
         if health["mode"] == "proposal-only":
             return {"status": "unavailable", "provider": args.provider, "model": args.model, "reason": "model-health-proposal-only", "changedFiles": [], "tests": []}
@@ -163,7 +166,10 @@ def main() -> int:
     try:
         result = run(args)
         if args.health_file:
-            from model_health import load, record
+            if __package__:
+                from .model_health import load, record
+            else:
+                from model_health import load, record
             registry_path = Path(args.health_file)
             if not registry_path.is_absolute():
                 registry_path = Path(args.root).resolve() / registry_path
