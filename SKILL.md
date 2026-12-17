@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.1.8
+version: 1.1.9
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -165,6 +165,11 @@ In v1.1.8, malformed or missing model-format output is returned as a
 structured failed/unverified result. Workspace self-tests never expose a
 parser traceback and never mark a model as a workspace agent unless the
 required tool chain actually succeeds.
+
+In v1.1.9, the shared patch normalizer accepts plain unified diffs and diffs
+wrapped in Markdown fences or surrounding prose. Patch normalization runs
+before scope checks and `git apply --check`; a valid text diff may continue
+through the same apply-and-test gate without a provider-specific adapter.
 
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.

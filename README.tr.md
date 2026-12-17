@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.8**
+**Sürüm: 1.1.9**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -108,6 +108,13 @@ adapter’ı üzerinden kullanılır.
 - Eksik veya bozuk model formatı yapılandırılmış başarısızlık olarak döndürülür.
 - Workspace self-test dışına parser traceback’i sızmaz.
 - Tam tool zinciri başarılı olmadıkça `workspaceAgentVerified` false kalır.
+
+## v1.1.9 değişiklikleri
+
+- Düz unified diff ile Markdown içindeki `diff`/`patch` çıktıları normalize edilir.
+- Aynı normalizasyon `apply_patch` argümanlarında ve text fallback’te uygulanır.
+- Geçerli text diff, yeni model adapter’ı gerektirmeden scope, `git apply --check`
+  ve test kapılarından geçirilir.
 
 ## Dil dosyaları
 
