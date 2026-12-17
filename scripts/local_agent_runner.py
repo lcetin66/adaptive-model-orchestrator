@@ -47,6 +47,17 @@ def local_endpoint(url: str) -> bool:
     return host in {"localhost", "127.0.0.1", "::1"}
 
 
+def chat_endpoint(base_url: str, protocol: str) -> str:
+    endpoint = base_url.rstrip("/")
+    if protocol == "ollama":
+        return endpoint if endpoint.endswith("/api/chat") else endpoint + "/api/chat"
+    if protocol == "openai-compatible":
+        if endpoint.endswith("/chat/completions"):
+            return endpoint
+        return endpoint + "/chat/completions" if endpoint.endswith("/v1") else endpoint + "/v1/chat/completions"
+    raise ValueError("unsupported protocol")
+
+
 def load_context_files(paths: Sequence[str], max_bytes: int = MAX_CONTEXT_BYTES) -> str:
     """Load explicit host context and make it visible to the local model."""
     sections: list[str] = []
@@ -265,11 +276,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     protocol = args.protocol
     if protocol == "auto":
         protocol = "ollama" if "/api" in args.endpoint else "openai-compatible"
-    endpoint = args.endpoint.rstrip("/")
-    if protocol == "ollama" and not endpoint.endswith("/api/chat"):
-        endpoint += "/api/chat"
-    if protocol == "openai-compatible" and not endpoint.endswith("/chat/completions"):
-        endpoint += "/v1/chat/completions"
+    endpoint = chat_endpoint(args.endpoint, protocol)
     default_ctx, default_timeout = model_limits(args.model, args.mode)
     num_ctx = args.num_ctx or default_ctx
     timeout = min(args.timeout or default_timeout, default_timeout)
