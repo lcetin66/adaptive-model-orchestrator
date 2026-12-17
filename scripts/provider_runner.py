@@ -17,10 +17,12 @@ try:
     from local_agent_runner import MAX_TOOL_ROUNDS, Workspace, local_endpoint, request_json, tool_schema, changed_files
     from provider_adapters import adapter
     from usage_report import cost_for, extract_usage, write_report
+    from provider_errors import ProviderError
 except ModuleNotFoundError:
     from scripts.local_agent_runner import MAX_TOOL_ROUNDS, Workspace, local_endpoint, request_json, tool_schema, changed_files
     from scripts.provider_adapters import adapter
     from scripts.usage_report import cost_for, extract_usage, write_report
+    from scripts.provider_errors import ProviderError
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
@@ -102,7 +104,7 @@ def _record_usage(args: argparse.Namespace, usage: dict[str, int], call_count: i
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--provider", choices=("ollama", "openai-compatible", "anthropic", "gemini"), required=True)
+    parser.add_argument("--provider", choices=("ollama", "openai-compatible", "lm-studio", "anthropic", "gemini"), required=True)
     parser.add_argument("--endpoint", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--task", required=True)
@@ -138,6 +140,9 @@ def main() -> int:
             result["modelMode"] = entry["mode"]
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0
+    except ProviderError as error:
+        print(json.dumps({"status": "failed", "failureClass": error.code, "reason": str(error), "changedFiles": [], "tests": []}))
+        return 1
     except Exception as error:
         print(json.dumps({"status": "failed", "reason": str(error), "changedFiles": [], "tests": []}))
         return 1

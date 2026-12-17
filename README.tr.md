@@ -1,6 +1,6 @@
 # Adaptive Model Orchestrator — Türkçe
 
-**Sürüm: 1.1.4**
+**Sürüm: 1.1.5**
 
 AMO, görev aşamasına, bağlam kapasitesine, kalite ihtiyacına, maliyete ve
 mevcut araçlara göre uygun AI modelini ve ajanı seçen provider-neutral bir
@@ -75,6 +75,14 @@ adapter’ı üzerinden kullanılır.
 - Timeout, bağlantı ve yanıt hatalarında da kullanım raporu yazılır.
 - `read_file`, `apply_patch` ve `run_test` için geçici workspace self-test’i eklendi.
 - Tüm araçlar doğrulanmadan `workspaceAgentVerified` true yapılmaz.
+
+## v1.1.5 değişiklikleri
+
+- Ayrı ve genellenebilir LM Studio provider adapter’ı eklendi.
+- Ollama ve OpenAI-compatible mesaj dönüşümleri birbirinden ayrıldı.
+- Provider bağlantı, timeout, yanıt ve tool-call hataları standartlaştırıldı.
+- Workspace self-test geçici ve genel hale getirildi; proje/model adına bağlı değil.
+- Test modelleri ve projeleri çekirdek yönlendirme davranışından ayrıldı.
 
 ## Dil dosyaları
 

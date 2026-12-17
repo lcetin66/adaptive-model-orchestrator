@@ -11,6 +11,7 @@ from scripts.model_health import load, record, route
 from scripts.environment_inventory import cloud_plan, local_recommendations, purpose
 from scripts.escalation_events import record as event_record, summary
 from scripts.usage_report import cost_for, extract_usage, write_report
+from scripts.provider_errors import ProviderConnectionError, ProviderResponseError, ProviderTimeoutError
 
 
 class ProviderAdapterTests(unittest.TestCase):
@@ -41,6 +42,19 @@ class ProviderAdapterTests(unittest.TestCase):
             transport.endpoint("http://127.0.0.1:1234", "model"),
             "http://127.0.0.1:1234/v1/chat/completions",
         )
+
+    def test_lm_studio_uses_independent_openai_compatible_adapter(self):
+        transport = adapter("lm-studio")
+        self.assertEqual(transport.name, "lm-studio")
+        self.assertEqual(transport.endpoint("http://127.0.0.1:1234/v1", "fixture-model"), "http://127.0.0.1:1234/v1/chat/completions")
+        payload = transport.payload("fixture-model", [{"role": "user", "content": "hi"}], [])
+        self.assertEqual(payload["model"], "fixture-model")
+        self.assertEqual(payload["messages"][0]["role"], "user")
+
+    def test_provider_errors_have_stable_codes(self):
+        self.assertEqual(ProviderConnectionError.code, "provider-connection-error")
+        self.assertEqual(ProviderResponseError.code, "provider-response-error")
+        self.assertEqual(ProviderTimeoutError.code, "provider-timeout")
 
     def test_failed_or_noop_model_is_routed_proposal_only(self):
         registry = load(Path(tempfile.mkdtemp()) / "health.json")
