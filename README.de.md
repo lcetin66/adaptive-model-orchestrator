@@ -60,6 +60,8 @@ v1.1-Regeln für Routing und Verifikation.
 - Provider-Verbindungs-, Timeout-, Antwort- und Tool-Call-Fehler wurden standardisiert.
 - Der Workspace-Selbsttest ist temporär und unabhängig von Projekt- und Modellnamen.
 - Testmodelle und Projekte bleiben außerhalb des Kern-Routings.
+- Wiederholte OpenAI-kompatible Patch-Aufrufe sind idempotent; ein getesteter
+  letzter Patch bleibt auch beim Erreichen des Round-Limits erhalten.
 
 - Execution Contract und Verifikation des echten Git-Diffs
 - Plan-only-Ergebnisse werden als `no-op` statt als Erfolg behandelt

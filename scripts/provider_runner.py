@@ -52,6 +52,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     endpoint = selected.endpoint(args.endpoint, args.model)
     usage_total = {"inputTokens": 0, "outputTokens": 0, "totalTokens": 0}
     call_count = 0
+    processed_calls: set[str] = set()
     for _ in range(MAX_TOOL_ROUNDS):
         response = request_json(endpoint, selected.payload(args.model, messages, tool_schema() if args.mode == "workspace-agent" else []), selected.headers(key), args.timeout)
         usage = extract_usage(args.provider, response)
@@ -83,12 +84,29 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
             return result
         messages.append({"role": "assistant", "content": parsed.text, "tool_calls": [{"id": call.call_id, "name": call.name, "arguments": call.arguments} for call in parsed.calls]})
         for call in parsed.calls:
-            try:
-                output = workspace.call(call.name, call.arguments)
-            except Exception as error:  # tool failures are returned to the model for recovery
-                output = f"tool error: {error}"
+            call_key = json.dumps({"name": call.name, "arguments": call.arguments}, sort_keys=True, ensure_ascii=False)
+            if call_key in processed_calls:
+                output = "tool call already processed; do not repeat it"
+            else:
+                try:
+                    output = workspace.call(call.name, call.arguments)
+                    processed_calls.add(call_key)
+                except Exception as error:  # tool failures are returned to the model for recovery
+                    output = f"tool error: {error}"
             selected.tool_result(messages, call, output)
-    raise RuntimeError("tool-call round limit exceeded")
+    actual = changed_files(root) - baseline
+    if actual and workspace.test_command:
+        try:
+            workspace.call("run_test", {})
+        except (OSError, ValueError, subprocess.SubprocessError):
+            pass
+    if actual and workspace.tested_files == actual:
+        result = {"status": "completed", "provider": args.provider, "changedFiles": sorted(actual), "tests": ["configured primary test command"], "risks": [], "roundLimitRecovered": True, "nextStep": "primary review"}
+        _record_usage(args, usage_total, call_count)
+        return result
+    result = {"status": "failed", "provider": args.provider, "failureClass": "tool-call-round-limit", "reason": "tool-call round limit exceeded", "changedFiles": sorted(actual), "tests": [], "risks": ["tool-call round limit exceeded"], "nextStep": "fallback or retry with a smaller task"}
+    _record_usage(args, usage_total, call_count)
+    return result
 
 
 def _record_usage(args: argparse.Namespace, usage: dict[str, int], call_count: int) -> None:

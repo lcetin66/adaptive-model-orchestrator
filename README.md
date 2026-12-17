@@ -175,6 +175,8 @@ requires an explicit `--force-probe` to retest a rejected model.
   or model names.
 - Keeps test models and projects in test/runtime fixtures rather than core
   routing behavior.
+- Makes repeated OpenAI-compatible patch calls idempotent and preserves the
+  last verified patch when the tool-round limit is reached.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and

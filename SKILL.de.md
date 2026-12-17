@@ -2,6 +2,9 @@
 
 **Version: 1.1.5**
 
+Im OpenAI-kompatiblen Loop werden wiederholte Patches nicht erneut angewendet;
+ein verifizierter letzter Patch bleibt beim Round-Limit erhalten.
+
 ## Zweck
 
 Wähle für jede Aufgabe das passende Modell und Arbeitstempo anhand von Qualität, Kontext, Kosten, Latenz und verfügbaren lokalen Modellen. Bevorzuge schnelle lokale Modelle, solange sie die Aufgabe zuverlässig bewältigen; wechsle bei höherer Komplexität oder höherem Risiko zu einem stärkeren lokalen oder gehosteten Modell.

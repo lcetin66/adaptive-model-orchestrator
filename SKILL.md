@@ -144,6 +144,11 @@ transformations, and provider failures use stable error classes. The workspace
 self-test uses a temporary generic fixture and does not depend on a project or
 model name.
 
+The OpenAI-compatible loop treats repeated identical patch calls as
+idempotent, preserves a verified diff when the tool-round limit is reached, and
+closes the loop only after the primary test gate. A provider adapter must not
+silently reapply a successful patch.
+
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.
 The report groups every delegated model by provider and role, records input,
