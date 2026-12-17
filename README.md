@@ -1,6 +1,6 @@
 # 🧠 AMO - Adaptive Model Orchestrator
 
-**Version: 1.1.5**
+**Version: 1.1.6**
 
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-2563eb?style=flat-square)](https://github.com/lcetin66/adaptive-model-orchestrator)
 [![Provider](https://img.shields.io/badge/Provider-neutral-0f766e?style=flat-square)](SKILL.md)
@@ -177,6 +177,13 @@ requires an explicit `--force-probe` to retest a rejected model.
   routing behavior.
 - Makes repeated OpenAI-compatible patch calls idempotent and preserves the
   last verified patch when the tool-round limit is reached.
+
+## v1.1.6 Changes
+
+- Verifies the common OpenAI-compatible loop with real authenticated Jan traffic.
+- Fixes `/v1` endpoint normalization for local OpenAI-compatible servers.
+- Adds strict self-test enforcement for `read_file → apply_patch → run_test`.
+- Adds fixtures for JSON-string arguments and rejected-patch recovery.
 
 Run `scripts/environment_inventory.py` at project start to discover available
 local models, classify their intended purposes, compare local capacity, and

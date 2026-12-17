@@ -1,6 +1,6 @@
 ---
 name: adaptive-model-orchestrator
-version: 1.1.5
+version: 1.1.6
 description: Dynamically selects the model and execution speed that best fit each task, balancing quality, context, cost, latency, and available local models. Applies to planning, research, design, coding, testing, review, and delivery, including safe model and agent handoffs.
 ---
 
@@ -148,6 +148,11 @@ The OpenAI-compatible loop treats repeated identical patch calls as
 idempotent, preserves a verified diff when the tool-round limit is reached, and
 closes the loop only after the primary test gate. A provider adapter must not
 silently reapply a successful patch.
+
+In v1.1.6, the common loop is verified with real OpenAI-compatible Jan
+traffic: authenticated `/v1` endpoint normalization, JSON-string tool
+arguments, strict `read_file → apply_patch → run_test` self-tests, and rejected
+patch recovery fixtures.
 
 At task end, generate a small usage report when the host exposes provider
 usage metadata. Pass `--report-file`, `--role`, and `--task-label` to a runner.
